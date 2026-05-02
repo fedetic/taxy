@@ -104,7 +104,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Foundation | 0/TBD | Not started | - |
 | 2. Ledger Core | 4/4 | Complete | 2026-05-02 |
-| 3. UI & Invoice Tracking | 0/TBD | Not started | - |
+| 3. UI & Invoice Tracking | 1/3 | In progress | - |
 | 4. Reports | 0/TBD | Not started | - |
 | 5. BTW Engine | 0/TBD | Not started | - |
 | 6. Import | 0/TBD | Not started | - |

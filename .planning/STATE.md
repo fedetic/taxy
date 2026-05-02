@@ -9,25 +9,26 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 
 ## Current Position
 
-Phase: 2 of 6 (Ledger Core)
-Plan: 4 of 4 in current phase (P4 complete — Phase 2 complete)
-Status: Phase 2 VERIFIED ✅ — all 26 checklist items passed; 26/26 score
-Last activity: 2025-01-28 — Phase 2 verification complete; all ACCT-01/02/03, LEDG-01/02, FY-01/02 requirements satisfied
+Phase: 3 of 6 (UI & Invoice Tracking)
+Plan: 1 of 3 in current phase (P1 complete — data layer done)
+Status: Phase 3 in progress — P1 complete, P2 and P3 remaining
+Last activity: 2026-05-02 — Phase 3 P1 complete; grootboek query, invoice CRUD, TransactionPicker delivered
 
-Progress: [██████░░░░] ~45%
+Progress: [███████░░░] ~50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
-- Average duration: ~10 minutes
-- Total execution time: ~0.75 hours
+- Total plans completed: 5
+- Average duration: ~12 minutes
+- Total execution time: ~1 hour
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | Phase 2 | 4 | ~45 min | ~11 min |
+| Phase 3 | 1 | ~20 min | ~20 min |
 
 **Recent Trend:**
 - Last 5 plans: P2-P4 (~3 min)
@@ -57,6 +58,9 @@ Recent decisions affecting current work:
 - [02-P3]: ensureCurrentFiscalYear() called on startup AND in wizard onComplete (D-09/Warning 3)
 - [02-P4]: Balance display split into Debet/Credit/Verschil (three values); submit disabled when Σ≠0
 - [02-P4]: Inline edit uses editingId state; JournalEntryForm reused for both create and update
+- [03-P1]: D-11 'transaction_id' in input key-presence check used for explicit null unlink
+- [03-P1]: Soft delete (is_deleted=1) for invoices, consistent with accounts pattern
+- [03-P1]: Window function SUM() OVER (ROWS UNBOUNDED PRECEDING) confirmed on SQLite 3.45.1
 
 ### Pending Todos
 
@@ -79,5 +83,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-05-02
-Stopped at: Phase 2 P4 complete — JournalPage + JournalEntryForm implemented; Phase 2 fully complete
-Resume file: .planning/phases/03-btw-engine/03-P1-PLAN.md
+Stopped at: Phase 3 P1 complete — grootboek query, datePresets, invoice CRUD, TransactionPicker delivered
+Resume file: .planning/phases/03-ui-invoice-tracking/03-P2-PLAN.md
