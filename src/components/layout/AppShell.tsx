@@ -14,6 +14,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { label: 'Dagboek',      to: '/journal' },
   { label: 'Rekeningen',   to: '/accounts' },
+  { label: 'Facturen',     to: '/facturen' },
   { label: 'Instellingen', to: '/instellingen' },
 ]
 

@@ -9,6 +9,7 @@ import { AppShell } from './components/layout/AppShell'
 import { SettingsPage } from './components/settings/SettingsPage'
 import { AccountsPage } from './components/accounts/AccountsPage'
 import { JournalPage } from './components/journal/JournalPage'
+import { GrootboekPage } from './components/grootboek/GrootboekPage'
 import { FiscalYearProvider } from './contexts/FiscalYearContext'
 import { ensureCurrentFiscalYear } from './lib/fiscalYears'
 
@@ -46,9 +47,10 @@ export default function App() {
         <Routes>
           <Route path="/" element={<AppShell />}>
             <Route index element={<Navigate to="/journal" replace />} />
-            <Route path="journal"      element={<JournalPage />} />
-            <Route path="accounts"     element={<AccountsPage />} />
-            <Route path="instellingen" element={<SettingsPage />} />
+            <Route path="journal"                element={<JournalPage />} />
+            <Route path="accounts"               element={<AccountsPage />} />
+            <Route path="grootboek/:accountId"   element={<GrootboekPage />} />
+            <Route path="instellingen"           element={<SettingsPage />} />
           </Route>
         </Routes>
       </HashRouter>
