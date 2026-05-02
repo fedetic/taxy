@@ -7,6 +7,7 @@
 // D-11: No page reloads — all state in React.
 
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   type Account,
   type AccountType,
@@ -50,11 +51,18 @@ interface ViewRowProps {
   account: Account;
   onEdit: (id: number) => void;
   onDelete: (id: number) => void;
+  onNavigate: () => void;
 }
 
-function ViewRow({ account, onEdit, onDelete }: ViewRowProps) {
+function ViewRow({ account, onEdit, onDelete, onNavigate }: ViewRowProps) {
   return (
-    <tr className="hover:bg-gray-50">
+    <tr
+      className="hover:bg-gray-50 cursor-pointer"
+      onClick={(e) => {
+        if ((e.target as Element).closest('button')) return;
+        onNavigate();
+      }}
+    >
       <td className="px-4 py-2.5">
         <span className="font-mono text-sm text-gray-700">{account.code}</span>
       </td>
@@ -340,6 +348,7 @@ function CreateForm({ onCreated, onClose, showToast }: CreateFormProps) {
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export function AccountsPage() {
+  const navigate = useNavigate();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -478,6 +487,7 @@ export function AccountsPage() {
                       setShowCreateForm(false);
                     }}
                     onDelete={handleDelete}
+                    onNavigate={() => navigate('/grootboek/' + account.id)}
                   />
                 )
               )}
