@@ -91,6 +91,7 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<number> 
       input.transaction_id ?? null,
     ],
   );
+  if (result.lastInsertId === undefined) throw new Error('Invoice aanmaken mislukt: geen lastInsertId teruggegeven');
   return result.lastInsertId;
 }
 
