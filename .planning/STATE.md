@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 2 of 6 (Ledger Core)
-Plan: 2 of 4 in current phase (P2 complete)
-Status: In progress — P2 complete, P3 next
-Last activity: 2026-05-02 — Phase 2 P2 complete: AccountsPage.tsx (inline edit, soft-delete, create) and AccountPicker.tsx (searchable combobox)
+Plan: 3 of 4 in current phase (P3 complete)
+Status: In progress — P3 complete, P4 next
+Last activity: 2026-05-02 — Phase 2 P3 complete: FiscalYearContext, AppShell nav/FY selector, App.tsx route tree, JournalPage stub
 
-Progress: [████░░░░░░] ~25%
+Progress: [█████░░░░░] ~35%
 
 ## Performance Metrics
 
@@ -52,6 +52,9 @@ Recent decisions affecting current work:
 - [02-P1]: Sequential reference number per fiscal year via MAX(CAST(reference AS INTEGER))+1
 - [02-P2]: System account restriction (🔒 badge + name-only edit) enforced at both UI and DB layer (defence-in-depth)
 - [02-P2]: AccountPicker uses mousedown listener via useEffect for click-outside close (no external dropdown lib)
+- [02-P3]: FiscalYearProvider wraps HashRouter so all routed pages receive fiscal year context
+- [02-P3]: Default route changed from /instellingen to /journal (Phase 2 main workflow default)
+- [02-P3]: ensureCurrentFiscalYear() called on startup AND in wizard onComplete (D-09/Warning 3)
 
 ### Pending Todos
 
@@ -74,5 +77,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-05-02
-Stopped at: Phase 2 P2 complete — AccountsPage.tsx and AccountPicker.tsx committed
-Resume file: .planning/phases/02-ledger-core/02-P3-PLAN.md
+Stopped at: Phase 2 P3 complete — FiscalYearContext, AppShell nav/FY selector, App.tsx routes
+Resume file: .planning/phases/02-ledger-core/02-P4-PLAN.md
