@@ -66,7 +66,10 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. User can view a Balans (balance sheet) as-of any selected date, correctly separating Activa and Passiva + Eigen Vermogen
   3. User can view a Proefbalans for any selected period, showing debet totals, credit totals, and net balance per account
   4. All three reports correctly scope to the selected fiscal year; switching years immediately updates every report output
-**Plans**: TBD
+**Plans**: 3 plans
+- [ ] 04-P1-PLAN.md — Data layer: `src/lib/reports.ts` with 3 typed SQL query functions (getWvEntries, getBalansEntries, getProefbalansEntries)
+- [ ] 04-P2-PLAN.md — Sub-components (WvReport, BalansReport, ProefbalansReport) + App.tsx route + AppShell.tsx nav item and print:hidden
+- [ ] 04-P3-PLAN.md — RapportenPage orchestrator: tabs, date filters, data fetching, print support
 **UI hint**: yes
 
 ### Phase 5: BTW Engine
