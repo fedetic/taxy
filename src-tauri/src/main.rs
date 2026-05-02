@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    taxy_scaffold_lib::run()
+    taxy_lib::run()
 }
