@@ -11,8 +11,8 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 
 Phase: 2 of 6 (Ledger Core)
 Plan: 4 of 4 in current phase (P4 complete — Phase 2 complete)
-Status: Phase 2 complete — all 4 plans delivered
-Last activity: 2026-05-02 — Phase 2 P4 complete: JournalPage full implementation, JournalEntryForm with splits/D-C/Σ=0
+Status: Phase 2 VERIFIED ✅ — all 26 checklist items passed; 26/26 score
+Last activity: 2025-01-28 — Phase 2 verification complete; all ACCT-01/02/03, LEDG-01/02, FY-01/02 requirements satisfied
 
 Progress: [██████░░░░] ~45%
 
