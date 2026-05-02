@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 3 of 6 (UI & Invoice Tracking)
-Plan: 2 of 3 in current phase (P2 complete — Grootboek page + navigation wiring done)
-Status: Phase 3 in progress — P1 and P2 complete, P3 remaining
-Last activity: 2026-05-02 — Phase 3 P2 complete; GrootboekPage, row click-through, grootboek route, Facturen nav item delivered
+Plan: 3 of 3 in current phase (P3 complete — FacturenPage with inline form, BTW auto-calc, TransactionPicker done)
+Status: Phase 3 COMPLETE — P1, P2, and P3 all delivered
+Last activity: 2026-05-02 — Phase 3 P3 complete; InvoiceForm, FacturenPage, facturen route delivered
 
 Progress: [████████░░] ~60%
 
@@ -63,6 +63,9 @@ Recent decisions affecting current work:
 - [03-P1]: Window function SUM() OVER (ROWS UNBOUNDED PRECEDING) confirmed on SQLite 3.45.1
 - [03-P2]: Facturen nav item added to AppShell; facturen route deferred to P3 (FacturenPage not yet created)
 - [03-P2]: AccountsPage row click-through uses closest('button') guard for Bewerken/Verwijderen safety
+- [03-P3]: BTW auto-calc via decimal.js ROUND_HALF_UP triggered on exclInput and btwRatePct changes
+- [03-P3]: Inline form pattern (no modal) for both create and edit; edit replaces table row via colSpan=8
+- [03-P3]: Tab switch (SENT/RECEIVED) resets showForm + editingId and re-fetches invoices
 
 ### Pending Todos
 
@@ -85,5 +88,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-05-02
-Stopped at: Phase 3 P2 complete — GrootboekPage, row click-through, grootboek route, Facturen nav item delivered
-Resume file: .planning/phases/03-ui-invoice-tracking/03-P3-PLAN.md
+Stopped at: Phase 3 P3 complete — InvoiceForm (BTW auto-calc, TransactionPicker), FacturenPage (tabs, inline form, soft delete), facturen route delivered
+Resume file: .planning/phases/04-btw-aangifte/ (Phase 4 — BTW Aangifte)
