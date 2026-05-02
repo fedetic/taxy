@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 3 of 6 (UI & Invoice Tracking)
-Plan: 1 of 3 in current phase (P1 complete — data layer done)
-Status: Phase 3 in progress — P1 complete, P2 and P3 remaining
-Last activity: 2026-05-02 — Phase 3 P1 complete; grootboek query, invoice CRUD, TransactionPicker delivered
+Plan: 2 of 3 in current phase (P2 complete — Grootboek page + navigation wiring done)
+Status: Phase 3 in progress — P1 and P2 complete, P3 remaining
+Last activity: 2026-05-02 — Phase 3 P2 complete; GrootboekPage, row click-through, grootboek route, Facturen nav item delivered
 
-Progress: [███████░░░] ~50%
+Progress: [████████░░] ~60%
 
 ## Performance Metrics
 
@@ -28,7 +28,7 @@ Progress: [███████░░░] ~50%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | Phase 2 | 4 | ~45 min | ~11 min |
-| Phase 3 | 1 | ~20 min | ~20 min |
+| Phase 3 | 2 | ~32 min | ~16 min |
 
 **Recent Trend:**
 - Last 5 plans: P2-P4 (~3 min)
@@ -61,6 +61,8 @@ Recent decisions affecting current work:
 - [03-P1]: D-11 'transaction_id' in input key-presence check used for explicit null unlink
 - [03-P1]: Soft delete (is_deleted=1) for invoices, consistent with accounts pattern
 - [03-P1]: Window function SUM() OVER (ROWS UNBOUNDED PRECEDING) confirmed on SQLite 3.45.1
+- [03-P2]: Facturen nav item added to AppShell; facturen route deferred to P3 (FacturenPage not yet created)
+- [03-P2]: AccountsPage row click-through uses closest('button') guard for Bewerken/Verwijderen safety
 
 ### Pending Todos
 
@@ -83,5 +85,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-05-02
-Stopped at: Phase 3 P1 complete — grootboek query, datePresets, invoice CRUD, TransactionPicker delivered
-Resume file: .planning/phases/03-ui-invoice-tracking/03-P2-PLAN.md
+Stopped at: Phase 3 P2 complete — GrootboekPage, row click-through, grootboek route, Facturen nav item delivered
+Resume file: .planning/phases/03-ui-invoice-tracking/03-P3-PLAN.md
