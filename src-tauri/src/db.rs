@@ -12,5 +12,17 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/001_initial_schema.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 2,
+            description: "ledger_core_columns",
+            sql: include_str!("../migrations/002_ledger_core.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 3,
+            description: "seed_rekeningschema",
+            sql: include_str!("../migrations/003_seed_rekeningschema.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
