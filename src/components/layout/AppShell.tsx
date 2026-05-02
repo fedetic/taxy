@@ -1,12 +1,10 @@
 // src/components/layout/AppShell.tsx
-//
 // Main application shell with sidebar navigation.
-// Phase 1: one nav item (Instellingen).
-// Later phases: add entries to navItems array.
-//
-// Uses plain HTML + Tailwind (no shadcn/ui — not installed in Phase 1).
+// Phase 2: adds Rekeningen + Dagboek nav items and fiscal year selector (D-09).
 
 import { NavLink, Outlet } from 'react-router-dom'
+import { useFiscalYear } from '@/contexts/FiscalYearContext'
+import { createFiscalYear } from '@/lib/fiscalYears'
 
 interface NavItem {
   label: string
@@ -14,10 +12,27 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
+  { label: 'Dagboek',      to: '/journal' },
+  { label: 'Rekeningen',   to: '/accounts' },
   { label: 'Instellingen', to: '/instellingen' },
 ]
 
 export function AppShell() {
+  const { fiscalYears, activeFiscalYear, setActiveFiscalYear, reloadFiscalYears } = useFiscalYear()
+
+  async function handleAddYear() {
+    const nextYear = (activeFiscalYear?.year ?? new Date().getFullYear()) + 1
+    const label = `${nextYear}`
+    const confirmed = window.confirm(`Boekjaar ${label} aanmaken?`)
+    if (!confirmed) return
+    try {
+      await createFiscalYear(nextYear)
+      await reloadFiscalYears()
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Boekjaar aanmaken mislukt.')
+    }
+  }
+
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
 
@@ -51,6 +66,37 @@ export function AppShell() {
           ))}
         </nav>
 
+        <hr className="border-gray-200" />
+
+        {/* Fiscal year selector (D-09, D-10) */}
+        <div className="px-3 py-3 space-y-1">
+          <p className="text-xs font-medium text-gray-400 uppercase tracking-wide px-1">Boekjaar</p>
+          <select
+            value={activeFiscalYear?.id ?? ''}
+            onChange={e => {
+              const selected = fiscalYears.find(fy => fy.id === Number(e.target.value))
+              if (selected) setActiveFiscalYear(selected)
+            }}
+            className="w-full text-sm border border-gray-200 rounded px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700"
+            disabled={fiscalYears.length === 0}
+          >
+            {fiscalYears.length === 0 && (
+              <option value="">Geen boekjaar</option>
+            )}
+            {fiscalYears.map(fy => (
+              <option key={fy.id} value={fy.id}>
+                {fy.year}{fy.is_closed ? ' (gesloten)' : ''}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={handleAddYear}
+            className="w-full text-xs text-blue-600 hover:text-blue-800 text-left px-1 py-0.5"
+          >
+            + Nieuw boekjaar
+          </button>
+        </div>
+
         {/* Bottom version badge */}
         <div className="px-4 py-3 border-t border-gray-200">
           <p className="text-xs text-gray-400">v0.1.0</p>
@@ -64,3 +110,4 @@ export function AppShell() {
     </div>
   )
 }
+

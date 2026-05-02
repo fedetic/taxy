@@ -7,6 +7,10 @@ import { useSetupStatus } from './hooks/useSetupStatus'
 import { SetupWizard } from './components/wizard/SetupWizard'
 import { AppShell } from './components/layout/AppShell'
 import { SettingsPage } from './components/settings/SettingsPage'
+import { AccountsPage } from './components/accounts/AccountsPage'
+import { JournalPage } from './components/journal/JournalPage'
+import { FiscalYearProvider } from './contexts/FiscalYearContext'
+import { ensureCurrentFiscalYear } from './lib/fiscalYears'
 
 function SplashScreen() {
   return (
@@ -27,25 +31,28 @@ export default function App() {
   // First launch — show the setup wizard
   if (!isSetupComplete) {
     return (
-      <SetupWizard onComplete={() => setIsSetupComplete(true)} />
+      <SetupWizard onComplete={async () => {
+        // D-09/Warning 3: seed fiscal year after first-run wizard completes
+        await ensureCurrentFiscalYear();
+        setIsSetupComplete(true);
+      }} />
     )
   }
 
   // Setup already done — show the main app with routing
   return (
-    <HashRouter>
-      <Routes>
-        <Route path="/" element={<AppShell />}>
-          {/* Default route redirects to settings in Phase 1 */}
-          <Route index element={<Navigate to="/instellingen" replace />} />
-          <Route path="instellingen" element={<SettingsPage />} />
-          {/* Future phases add routes here:
-              <Route path="dagboek" element={<JournalPage />} />
-              <Route path="grootboek" element={<LedgerPage />} />
-          */}
-        </Route>
-      </Routes>
-    </HashRouter>
+    <FiscalYearProvider>
+      <HashRouter>
+        <Routes>
+          <Route path="/" element={<AppShell />}>
+            <Route index element={<Navigate to="/journal" replace />} />
+            <Route path="journal"      element={<JournalPage />} />
+            <Route path="accounts"     element={<AccountsPage />} />
+            <Route path="instellingen" element={<SettingsPage />} />
+          </Route>
+        </Routes>
+      </HashRouter>
+    </FiscalYearProvider>
   )
 }
 
