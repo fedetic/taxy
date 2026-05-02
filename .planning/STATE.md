@@ -10,24 +10,24 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 2 of 6 (Ledger Core)
-Plan: 1 of 4 in current phase (P1 complete)
-Status: In progress — P1 complete, P2 next
-Last activity: 2026-05-02 — Phase 2 P1 complete: migrations 002+003, format.ts, accounts.ts, fiscalYears.ts, transactions.ts
+Plan: 2 of 4 in current phase (P2 complete)
+Status: In progress — P2 complete, P3 next
+Last activity: 2026-05-02 — Phase 2 P2 complete: AccountsPage.tsx (inline edit, soft-delete, create) and AccountPicker.tsx (searchable combobox)
 
-Progress: [██░░░░░░░░] ~15%
+Progress: [████░░░░░░] ~25%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
+- Total plans completed: 2
 - Average duration: ~15 minutes
-- Total execution time: ~0.25 hours
+- Total execution time: ~0.5 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| Phase 2 | 1 | ~15 min | ~15 min |
+| Phase 2 | 2 | ~30 min | ~15 min |
 
 **Recent Trend:**
 - Last 5 plans: P2-P1 (~15 min)
@@ -50,7 +50,8 @@ Recent decisions affecting current work:
 - [02-P1]: BTW accounts 1510→HOOG_INK_21, 1515→LAAG_INK_9, 1520→HOOG_VERK_21, 1525→LAAG_VERK_9 pre-linked in seed
 - [02-P1]: System account protection and split-conflict guard enforced in TypeScript softDeleteAccount()
 - [02-P1]: Sequential reference number per fiscal year via MAX(CAST(reference AS INTEGER))+1
-- [02-P1]: Debit=positive cents, Credit=negative cents; Σ=0 enforced before BEGIN in createJournalEntry
+- [02-P2]: System account restriction (🔒 badge + name-only edit) enforced at both UI and DB layer (defence-in-depth)
+- [02-P2]: AccountPicker uses mousedown listener via useEffect for click-outside close (no external dropdown lib)
 
 ### Pending Todos
 
@@ -73,5 +74,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-05-02
-Stopped at: Phase 2 P1 complete — migrations 002+003, format.ts, accounts.ts, fiscalYears.ts, transactions.ts committed
-Resume file: .planning/phases/02-ledger-core/02-P2-PLAN.md
+Stopped at: Phase 2 P2 complete — AccountsPage.tsx and AccountPicker.tsx committed
+Resume file: .planning/phases/02-ledger-core/02-P3-PLAN.md
