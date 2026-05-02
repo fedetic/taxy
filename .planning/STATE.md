@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 2 of 6 (Ledger Core)
-Plan: 3 of 4 in current phase (P3 complete)
-Status: In progress — P3 complete, P4 next
-Last activity: 2026-05-02 — Phase 2 P3 complete: FiscalYearContext, AppShell nav/FY selector, App.tsx route tree, JournalPage stub
+Plan: 4 of 4 in current phase (P4 complete — Phase 2 complete)
+Status: Phase 2 complete — all 4 plans delivered
+Last activity: 2026-05-02 — Phase 2 P4 complete: JournalPage full implementation, JournalEntryForm with splits/D-C/Σ=0
 
-Progress: [█████░░░░░] ~35%
+Progress: [██████░░░░] ~45%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: ~15 minutes
-- Total execution time: ~0.5 hours
+- Total plans completed: 4
+- Average duration: ~10 minutes
+- Total execution time: ~0.75 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| Phase 2 | 2 | ~30 min | ~15 min |
+| Phase 2 | 4 | ~45 min | ~11 min |
 
 **Recent Trend:**
-- Last 5 plans: P2-P1 (~15 min)
-- Trend: —
+- Last 5 plans: P2-P4 (~3 min)
+- Trend: ↑ fast
 
 *Updated after each plan completion*
 
@@ -55,6 +55,8 @@ Recent decisions affecting current work:
 - [02-P3]: FiscalYearProvider wraps HashRouter so all routed pages receive fiscal year context
 - [02-P3]: Default route changed from /instellingen to /journal (Phase 2 main workflow default)
 - [02-P3]: ensureCurrentFiscalYear() called on startup AND in wizard onComplete (D-09/Warning 3)
+- [02-P4]: Balance display split into Debet/Credit/Verschil (three values); submit disabled when Σ≠0
+- [02-P4]: Inline edit uses editingId state; JournalEntryForm reused for both create and update
 
 ### Pending Todos
 
@@ -77,5 +79,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-05-02
-Stopped at: Phase 2 P3 complete — FiscalYearContext, AppShell nav/FY selector, App.tsx routes
-Resume file: .planning/phases/02-ledger-core/02-P4-PLAN.md
+Stopped at: Phase 2 P4 complete — JournalPage + JournalEntryForm implemented; Phase 2 fully complete
+Resume file: .planning/phases/03-btw-engine/03-P1-PLAN.md
