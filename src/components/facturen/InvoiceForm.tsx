@@ -4,7 +4,7 @@
 // D-06: Dutch comma notation for amount input.
 // BTW auto-calculated via decimal.js (D-05 equivalent for invoices).
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Decimal from 'decimal.js';
 import {
   Invoice,

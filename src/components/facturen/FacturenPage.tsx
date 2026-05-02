@@ -3,7 +3,7 @@
 // D-10: TransactionPicker for linking invoices to journal entries.
 // D-12: Soft delete only — factuur blijft bewaard in archief.
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useFiscalYear } from '../../contexts/FiscalYearContext';
 import { Invoice, InvoiceDirection, getInvoices, softDeleteInvoice } from '../../lib/invoices';
 import { getTransactions } from '../../lib/transactions';
