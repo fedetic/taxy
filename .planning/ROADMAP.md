@@ -1,0 +1,110 @@
+# Roadmap: Taxy
+
+## Overview
+
+Taxy is built in strict dependency order: database integrity first, then accounting engine, then user-facing entry and ledger views, then statutory reports, then BTW compliance, and finally the e-boekhouden migration path. Each phase delivers a coherent, testable capability. Nothing in a later phase is built before its foundation is proven correct — floating-point money and an unbalanced double-entry engine are impossible to fix retroactively.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Foundation** — Tauri scaffold + SQLite schema (integer eurocents, WAL, FK) + automatic backup + settings
+- [ ] **Phase 2: Ledger Core** — Double-entry engine, Dutch rekeningschema, account CRUD, fiscal year management
+- [ ] **Phase 3: UI & Invoice Tracking** — Journal entry UI, grootboek overzicht, invoice log (sent & received)
+- [ ] **Phase 4: Reports** — P&L, Balans, Proefbalans for any date range or fiscal year
+- [ ] **Phase 5: BTW Engine** — Rubriek aggregation, period management, aangifte form, KOR indicator, deadline countdown
+- [ ] **Phase 6: Import** — e-boekhouden CSV/Excel import with historical BTW mapping, preview, and opening balances
+
+## Phase Details
+
+### Phase 1: Foundation
+**Goal**: App launches with a crash-safe, correctly structured SQLite database and automatically backs up user data every day.
+**Depends on**: Nothing (first phase)
+**Requirements**: DATA-01
+**Success Criteria** (what must be TRUE):
+  1. App launches for the first time and creates an initialized SQLite database with all schema tables using INTEGER eurocent columns (never REAL or FLOAT)
+  2. Every SQLite connection enforces `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, and `PRAGMA synchronous = NORMAL` without user action
+  3. A backup snapshot of the database file is written automatically on each app launch to a user-configurable folder; the last 10 snapshots are retained
+  4. Settings (bedrijfsnaam, BTW-nr, KOR flag, backup folder path) are readable and writable through a settings screen
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 2: Ledger Core
+**Goal**: Users can manage a complete Dutch double-entry ledger — accounts, journal entries, and fiscal years — with Σ=0 enforced at every save.
+**Depends on**: Phase 1
+**Requirements**: ACCT-01, ACCT-02, ACCT-03, LEDG-01, LEDG-02, FY-01, FY-02
+**Success Criteria** (what must be TRUE):
+  1. App seeds the standard Dutch rekeningschema (0–9xxx numbering) on first launch; user can create, rename, and delete accounts (code, name, type, normal balance side)
+  2. User can create a journal entry with two or more debet/credit splits; the app rejects (does not save) any entry where Σ splits ≠ 0
+  3. User can soft-delete a journal entry; the record is preserved in the audit trail and is not physically removed
+  4. User can link a grootboekrekening to a BTW code so that splits posted to that account are automatically tagged to the correct aangifte rubriek
+  5. User can switch between fiscal years; all ledger queries and balances respect the selected year boundary
+**Plans**: TBD
+
+### Phase 3: UI & Invoice Tracking
+**Goal**: Users can navigate their ledger visually, inspect per-account history with running balances, and log sent and received invoices.
+**Depends on**: Phase 2
+**Requirements**: LEDG-03, INV-01, INV-02, INV-03
+**Success Criteria** (what must be TRUE):
+  1. User can view the grootboek overzicht for any account — a chronological list of splits with a running balance — filtered by date range
+  2. User can log a sent invoice (factuurnummer, date, customer, excl. amount, BTW amount, BTW rate) and it appears in the invoice list
+  3. User can log a received invoice (factuurnummer, date, supplier, excl. amount, BTW amount, BTW rate) and it appears in the invoice list
+  4. User can link a logged invoice to its corresponding journal entry so the two records are cross-referenced
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 4: Reports
+**Goal**: Users can generate and read the three standard Dutch statutory accounting reports from their ledger data.
+**Depends on**: Phase 2
+**Requirements**: RPT-01, RPT-02, RPT-03
+**Success Criteria** (what must be TRUE):
+  1. User can view a Winst- en Verliesrekening filtered by fiscal year or a custom date range, showing all income and expense accounts with debit/credit totals and net result
+  2. User can view a Balans (balance sheet) as-of any selected date, correctly separating Activa and Passiva + Eigen Vermogen
+  3. User can view a Proefbalans for any selected period, showing debet totals, credit totals, and net balance per account
+  4. All three reports correctly scope to the selected fiscal year; switching years immediately updates every report output
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 5: BTW Engine
+**Goal**: Users can calculate their quarterly BTW aangifte from tagged journal splits, view a prefilled on-screen form, and track the filing deadline and KOR threshold.
+**Depends on**: Phase 4
+**Requirements**: BTW-01, BTW-02, BTW-03, BTW-04, BTW-05
+**Success Criteria** (what must be TRUE):
+  1. App calculates all BTW rubrieken (1a 21%, 1b 9%, 1e 0%, 5a omzet, 5b voorbelasting, 5c te betalen/terugvragen, 5e) from tagged journal splits for any selected quarter
+  2. User can view and manage quarterly BTW periods, changing status between Open, Locked, and Submitted
+  3. App displays a prefilled on-screen BTW aangifte form matching the official OB-aangifte layout, with all rubriek amounts filled in and ready for manual transfer to Mijn Belastingdienst
+  4. App shows a KOR indicator with a running omzet total and displays a warning when the user's omzet approaches or exceeds the €20K threshold
+  5. App shows a deadline countdown (days remaining) for the current open BTW period — one month after quarter end
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 6: Import
+**Goal**: Users can import their complete e-boekhouden mutation history into Taxy with correct historical BTW rate mapping, an import preview, and proper opening balance handling.
+**Depends on**: Phase 2
+**Requirements**: IMP-01, IMP-02, IMP-03, IMP-04
+**Success Criteria** (what must be TRUE):
+  1. User can select an e-boekhouden CSV or Excel mutation export file and the app parses it, mapping each MutatieSoort to the correct double-entry journal entry template
+  2. Import correctly maps historical BTW codes: LAAG_VERK → 6% (pre-2019), LAAG_VERK_9 → 9% (post-2019), HOOG_VERK → 19% (pre-2012), HOOG_VERK_21 → 21%
+  3. User sees a preview of all mapped journal entries before committing; cancelling the preview writes nothing to the database
+  4. Import detects beginsaldo / Memoriaal opening balance entries and converts them to correctly balanced journal entries (contra-account: Eigen Vermogen)
+**Plans**: TBD
+**UI hint**: yes
+**Research needed**: yes — validate exact e-boekhouden CSV column headers and MutatieSoort values against a real export before implementation
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Foundation | 0/TBD | Not started | - |
+| 2. Ledger Core | 0/TBD | Not started | - |
+| 3. UI & Invoice Tracking | 0/TBD | Not started | - |
+| 4. Reports | 0/TBD | Not started | - |
+| 5. BTW Engine | 0/TBD | Not started | - |
+| 6. Import | 0/TBD | Not started | - |

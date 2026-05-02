@@ -83,31 +83,29 @@
 
 ## Traceability
 
-_Filled by roadmapper._
-
-| REQ-ID | Phase |
-|--------|-------|
-| ACCT-01 | — |
-| ACCT-02 | — |
-| ACCT-03 | — |
-| LEDG-01 | — |
-| LEDG-02 | — |
-| LEDG-03 | — |
-| INV-01 | — |
-| INV-02 | — |
-| INV-03 | — |
-| RPT-01 | — |
-| RPT-02 | — |
-| RPT-03 | — |
-| BTW-01 | — |
-| BTW-02 | — |
-| BTW-03 | — |
-| BTW-04 | — |
-| BTW-05 | — |
-| IMP-01 | — |
-| IMP-02 | — |
-| IMP-03 | — |
-| IMP-04 | — |
-| FY-01 | — |
-| FY-02 | — |
-| DATA-01 | — |
+| REQ-ID | Phase | Status |
+|--------|-------|--------|
+| ACCT-01 | Phase 2 — Ledger Core | Pending |
+| ACCT-02 | Phase 2 — Ledger Core | Pending |
+| ACCT-03 | Phase 2 — Ledger Core | Pending |
+| LEDG-01 | Phase 2 — Ledger Core | Pending |
+| LEDG-02 | Phase 2 — Ledger Core | Pending |
+| LEDG-03 | Phase 3 — UI & Invoice Tracking | Pending |
+| INV-01 | Phase 3 — UI & Invoice Tracking | Pending |
+| INV-02 | Phase 3 — UI & Invoice Tracking | Pending |
+| INV-03 | Phase 3 — UI & Invoice Tracking | Pending |
+| RPT-01 | Phase 4 — Reports | Pending |
+| RPT-02 | Phase 4 — Reports | Pending |
+| RPT-03 | Phase 4 — Reports | Pending |
+| BTW-01 | Phase 5 — BTW Engine | Pending |
+| BTW-02 | Phase 5 — BTW Engine | Pending |
+| BTW-03 | Phase 5 — BTW Engine | Pending |
+| BTW-04 | Phase 5 — BTW Engine | Pending |
+| BTW-05 | Phase 5 — BTW Engine | Pending |
+| IMP-01 | Phase 6 — Import | Pending |
+| IMP-02 | Phase 6 — Import | Pending |
+| IMP-03 | Phase 6 — Import | Pending |
+| IMP-04 | Phase 6 — Import | Pending |
+| FY-01 | Phase 2 — Ledger Core | Pending |
+| FY-02 | Phase 2 — Ledger Core | Pending |
+| DATA-01 | Phase 1 — Foundation | Pending |
