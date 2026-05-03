@@ -11,6 +11,7 @@ import { AccountsPage } from './components/accounts/AccountsPage'
 import { JournalPage } from './components/journal/JournalPage'
 import { GrootboekPage } from './components/grootboek/GrootboekPage'
 import { FacturenPage } from './components/facturen/FacturenPage'
+import { RapportenPage } from './components/rapporten/RapportenPage'
 import { FiscalYearProvider } from './contexts/FiscalYearContext'
 import { ensureCurrentFiscalYear } from './lib/fiscalYears'
 
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="accounts"               element={<AccountsPage />} />
             <Route path="grootboek/:accountId"   element={<GrootboekPage />} />
             <Route path="facturen"               element={<FacturenPage />} />
+            <Route path="rapporten"              element={<RapportenPage />} />
             <Route path="instellingen"           element={<SettingsPage />} />
           </Route>
         </Routes>

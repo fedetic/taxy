@@ -15,6 +15,7 @@ const navItems: NavItem[] = [
   { label: 'Dagboek',      to: '/journal' },
   { label: 'Rekeningen',   to: '/accounts' },
   { label: 'Facturen',     to: '/facturen' },
+  { label: 'Rapporten',    to: '/rapporten' },
   { label: 'Instellingen', to: '/instellingen' },
 ]
 
@@ -38,7 +39,7 @@ export function AppShell() {
     <div className="flex h-screen bg-gray-50 overflow-hidden">
 
       {/* Sidebar */}
-      <aside className="w-52 flex-shrink-0 border-r border-gray-200 bg-white flex flex-col">
+      <aside className="w-52 flex-shrink-0 border-r border-gray-200 bg-white flex flex-col print:hidden">
 
         {/* Logo / app name */}
         <div className="px-4 py-5">
