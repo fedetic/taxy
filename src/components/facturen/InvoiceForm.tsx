@@ -1,31 +1,32 @@
 // src/components/facturen/InvoiceForm.tsx
-// Inline form component for creating and editing invoices.
-// Used in both create mode (initial=null) and edit mode (initial=Invoice).
-// D-06: Dutch comma notation for amount input.
-// BTW auto-calculated via decimal.js (D-05 equivalent for invoices).
+// Inline form for creating and editing invoices.
+// - "Koppel boeking" removed: linkage is handled via Mutaties → Factuurbetaling
+// - Counterparty autocomplete via contacts datalist (klant + leverancier share one table)
+// - PDF/bijlage: file picker via Tauri dialog, path stored in DB, opened via opener plugin
 
 import { useState, useEffect } from 'react';
 import Decimal from 'decimal.js';
-import {
-  Invoice,
-  InvoiceDirection,
-  createInvoice,
-  updateInvoice,
-} from '../../lib/invoices';
+import { open as openFilePicker } from '@tauri-apps/plugin-dialog';
+import { openPath } from '@tauri-apps/plugin-opener';
+import { Invoice, InvoiceDirection, createInvoice, updateInvoice } from '../../lib/invoices';
 import { parseDutchAmountToCents, formatCents } from '../../lib/format';
-import { TransactionSummary, TransactionPicker } from './TransactionPicker';
 import { upsertContact } from '../../lib/contacts';
 
 interface InvoiceFormProps {
   direction: InvoiceDirection;
-  initial?: Invoice | null;              // null/undefined = create mode; Invoice = edit mode
-  transactions: TransactionSummary[];    // for TransactionPicker
-  contacts: string[];                    // for counterparty autocomplete
-  onSave: () => void;                    // called after successful save; caller reloads list
+  initial?: Invoice | null;
+  contacts: string[];
+  onSave: () => void;
   onCancel: () => void;
 }
 
-export function InvoiceForm({ direction, initial, transactions, contacts, onSave, onCancel }: InvoiceFormProps) {
+function errString(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (typeof e === 'string') return e;
+  return JSON.stringify(e);
+}
+
+export function InvoiceForm({ direction, initial, contacts, onSave, onCancel }: InvoiceFormProps) {
   const [factuurnummer, setFactuurnummer] = useState(initial?.factuurnummer ?? '');
   const [date, setDate]                   = useState(initial?.date ?? new Date().toISOString().slice(0, 10));
   const [counterparty, setCounterparty]   = useState(initial?.counterparty ?? '');
@@ -34,17 +35,16 @@ export function InvoiceForm({ direction, initial, transactions, contacts, onSave
   );
   const [btwRatePct, setBtwRatePct]       = useState<0 | 9 | 21>(initial?.btw_rate_pct ?? 21);
   const [btwCents, setBtwCents]           = useState<number>(initial?.btw_amount_cents ?? 0);
-  const [transactionId, setTransactionId] = useState<number | null>(initial?.transaction_id ?? null);
+  const [attachmentPath, setAttachmentPath] = useState<string | null>(initial?.attachment_path ?? null);
   const [saving, setSaving]               = useState(false);
   const [error, setError]                 = useState<string | null>(null);
 
-  // BTW auto-calc — runs when exclInput or btwRatePct changes
+  // BTW auto-calc
   useEffect(() => {
     try {
       const cents = parseDutchAmountToCents(exclInput);
       const btw   = new Decimal(cents)
-        .mul(btwRatePct)
-        .div(100)
+        .mul(btwRatePct).div(100)
         .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
         .toNumber();
       setBtwCents(btw);
@@ -53,8 +53,28 @@ export function InvoiceForm({ direction, initial, transactions, contacts, onSave
     }
   }, [exclInput, btwRatePct]);
 
+  async function pickAttachment() {
+    try {
+      const selected = await openFilePicker({
+        multiple: false,
+        filters: [{ name: 'Documenten', extensions: ['pdf', 'png', 'jpg', 'jpeg'] }],
+      });
+      if (selected) setAttachmentPath(selected as string);
+    } catch (e) {
+      setError('Bestandskiezer mislukt: ' + errString(e));
+    }
+  }
+
+  async function openAttachment() {
+    if (!attachmentPath) return;
+    try {
+      await openPath(attachmentPath);
+    } catch (e) {
+      setError('Kon bijlage niet openen: ' + errString(e));
+    }
+  }
+
   async function handleSubmit() {
-    // Validate
     if (!factuurnummer.trim()) { setError('Factuurnummer is verplicht.'); return; }
     if (!date)                 { setError('Datum is verplicht.'); return; }
     if (!counterparty.trim())  {
@@ -66,7 +86,7 @@ export function InvoiceForm({ direction, initial, transactions, contacts, onSave
     try {
       exclCents = parseDutchAmountToCents(exclInput);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Ongeldig bedrag.');
+      setError(errString(e));
       return;
     }
 
@@ -75,78 +95,62 @@ export function InvoiceForm({ direction, initial, transactions, contacts, onSave
     try {
       if (initial?.id) {
         await updateInvoice(initial.id, {
-          factuurnummer,
-          date,
-          counterparty,
+          factuurnummer, date, counterparty,
           excl_amount_cents: exclCents,
           btw_amount_cents: btwCents,
           btw_rate_pct: btwRatePct,
-          transaction_id: transactionId,  // key always present → unlink works (D-11)
+          attachment_path: attachmentPath,
+          // Note: transaction_id intentionally NOT included here — preserve existing link
         });
       } else {
         await createInvoice({
-          direction,
-          factuurnummer,
-          date,
-          counterparty,
+          direction, factuurnummer, date, counterparty,
           excl_amount_cents: exclCents,
           btw_amount_cents: btwCents,
           btw_rate_pct: btwRatePct,
-          transaction_id: transactionId,
+          attachment_path: attachmentPath,
         });
       }
-      await upsertContact(counterparty);
+      // Non-fatal: contacts table might not exist yet on first run
+      try { await upsertContact(counterparty); } catch { /* ignore */ }
       onSave();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Opslaan mislukt.');
+      setError(errString(e));
     } finally {
       setSaving(false);
     }
   }
 
-  // Compute excl cents for display in Totaal field
   let exclCentsDisplay = 0;
   try { exclCentsDisplay = parseDutchAmountToCents(exclInput); } catch { /* ignore */ }
+
+  const attachmentFilename = attachmentPath
+    ? attachmentPath.split('/').pop() ?? attachmentPath
+    : null;
 
   return (
     <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 mb-4 space-y-3">
       {/* Row 1: Factuurnummer | Datum | Klant/Leverancier */}
       <div className="flex flex-wrap gap-3">
-        <div className="flex-none w-full sm:w-48">
-          <label className="block text-xs font-medium text-gray-600 mb-1">
-            Factuurnummer
-          </label>
-          <input
-            type="text"
-            value={factuurnummer}
-            onChange={e => setFactuurnummer(e.target.value)}
+        <div className="flex-none w-full sm:w-44">
+          <label className="block text-xs font-medium text-gray-600 mb-1">Factuurnummer</label>
+          <input type="text" value={factuurnummer} onChange={e => setFactuurnummer(e.target.value)}
             placeholder="2024-001"
-            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
-        <div className="flex-none w-full sm:w-40">
-          <label className="block text-xs font-medium text-gray-600 mb-1">
-            Datum
-          </label>
-          <input
-            type="date"
-            value={date}
-            onChange={e => setDate(e.target.value)}
-            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+        <div className="flex-none w-full sm:w-36">
+          <label className="block text-xs font-medium text-gray-600 mb-1">Datum</label>
+          <input type="date" value={date} onChange={e => setDate(e.target.value)}
+            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div className="flex-1 min-w-[160px]">
           <label className="block text-xs font-medium text-gray-600 mb-1">
             {direction === 'SENT' ? 'Klant' : 'Leverancier'}
           </label>
-          <input
-            type="text"
-            list="contacts-datalist"
-            value={counterparty}
-            onChange={e => setCounterparty(e.target.value)}
+          <input type="text" list="contacts-datalist"
+            value={counterparty} onChange={e => setCounterparty(e.target.value)}
             placeholder={direction === 'SENT' ? 'Klantnaam' : 'Leveranciersnaam'}
-            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           <datalist id="contacts-datalist">
             {contacts.map(name => <option key={name} value={name} />)}
           </datalist>
@@ -156,81 +160,65 @@ export function InvoiceForm({ direction, initial, transactions, contacts, onSave
       {/* Row 2: Excl. BTW | BTW-tarief | BTW-bedrag (readonly) | Totaal (readonly) */}
       <div className="flex flex-wrap gap-3">
         <div className="flex-none w-full sm:w-36">
-          <label className="block text-xs font-medium text-gray-600 mb-1">
-            Excl. BTW
-          </label>
-          <input
-            type="text"
-            value={exclInput}
-            onChange={e => setExclInput(e.target.value)}
+          <label className="block text-xs font-medium text-gray-600 mb-1">Excl. BTW</label>
+          <input type="text" value={exclInput} onChange={e => setExclInput(e.target.value)}
             placeholder="0,00"
-            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div className="flex-none w-full sm:w-32">
-          <label className="block text-xs font-medium text-gray-600 mb-1">
-            BTW-tarief
-          </label>
-          <select
-            value={btwRatePct}
-            onChange={e => setBtwRatePct(Number(e.target.value) as 0 | 9 | 21)}
-            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
+          <label className="block text-xs font-medium text-gray-600 mb-1">BTW-tarief</label>
+          <select value={btwRatePct} onChange={e => setBtwRatePct(Number(e.target.value) as 0 | 9 | 21)}
+            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
             <option value={0}>0%</option>
             <option value={9}>9%</option>
             <option value={21}>21%</option>
           </select>
         </div>
-        <div className="flex-none w-full sm:w-36">
-          <label className="block text-xs font-medium text-gray-600 mb-1">
-            BTW-bedrag
-          </label>
+        <div className="flex-none w-full sm:w-32">
+          <label className="block text-xs font-medium text-gray-600 mb-1">BTW-bedrag</label>
           <div className="w-full border border-gray-200 rounded px-3 py-1.5 text-sm bg-gray-100 text-gray-700">
             {formatCents(btwCents)}
           </div>
         </div>
         <div className="flex-none w-full sm:w-36">
-          <label className="block text-xs font-medium text-gray-600 mb-1">
-            Totaal
-          </label>
-          <div className="w-full border border-gray-200 rounded px-3 py-1.5 text-sm bg-gray-100 text-gray-700">
+          <label className="block text-xs font-medium text-gray-600 mb-1">Totaal</label>
+          <div className="w-full border border-gray-200 rounded px-3 py-1.5 text-sm bg-gray-100 font-medium text-gray-900">
             {formatCents(exclCentsDisplay + btwCents)}
           </div>
         </div>
       </div>
 
-      {/* Row 3: Koppel boeking */}
+      {/* Row 3: Bijlage */}
       <div>
-        <label className="block text-xs font-medium text-gray-600 mb-1">
-          Koppel boeking
-        </label>
-        <TransactionPicker
-          transactions={transactions}
-          value={transactionId}
-          onChange={setTransactionId}
-        />
+        <label className="block text-xs font-medium text-gray-600 mb-1">Bijlage (PDF)</label>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button type="button" onClick={pickAttachment}
+            className="px-3 py-1.5 text-sm border border-gray-300 rounded text-gray-700 hover:bg-gray-100">
+            📎 {attachmentFilename ? 'Wijzigen' : 'Bestand kiezen'}
+          </button>
+          {attachmentFilename && (
+            <>
+              <button type="button" onClick={openAttachment}
+                className="text-sm text-blue-600 hover:text-blue-800 underline truncate max-w-xs">
+                {attachmentFilename}
+              </button>
+              <button type="button" onClick={() => setAttachmentPath(null)}
+                className="text-xs text-red-400 hover:text-red-600">✕</button>
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Row 4: Error + buttons */}
+      {/* Error + buttons */}
       <div className="flex items-center gap-3 flex-wrap">
-        {error && (
-          <span className="text-sm text-red-600 flex-1">{error}</span>
-        )}
+        {error && <span className="text-sm text-red-600 flex-1">{error}</span>}
         <div className="flex gap-2 ml-auto">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={saving}
-            className="px-3 py-1.5 text-sm border border-gray-300 rounded text-gray-700 hover:bg-gray-100 disabled:opacity-50"
-          >
+          <button type="button" onClick={onCancel} disabled={saving}
+            className="px-3 py-1.5 text-sm border border-gray-300 rounded text-gray-700 hover:bg-gray-100 disabled:opacity-50">
             Annuleren
           </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={saving}
-            className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
-          >
+          <button type="button" onClick={handleSubmit} disabled={saving}
+            className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">
             {saving ? 'Opslaan…' : 'Opslaan'}
           </button>
         </div>

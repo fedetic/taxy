@@ -17,6 +17,8 @@
     "fs:scope-app-recursive",
 
     "dialog:default",
-    "dialog:allow-open"
+    "dialog:allow-open",
+
+    "opener:allow-open-path"
   ]
 }

@@ -17,6 +17,7 @@ export interface Invoice {
   btw_amount_cents: number;  // INTEGER eurocents BTW
   btw_rate_pct: 0 | 9 | 21;
   transaction_id: number | null;
+  attachment_path: string | null;
   is_deleted: 0 | 1;
   created_at: string;
 }
@@ -30,6 +31,7 @@ export interface CreateInvoiceInput {
   btw_amount_cents: number;
   btw_rate_pct: 0 | 9 | 21;
   transaction_id?: number | null;
+  attachment_path?: string | null;
 }
 
 export interface UpdateInvoiceInput {
@@ -39,6 +41,7 @@ export interface UpdateInvoiceInput {
   excl_amount_cents?: number;
   btw_amount_cents?: number;
   btw_rate_pct?: 0 | 9 | 21;
+  attachment_path?: string | null;
   /** Use 'transaction_id' in input (not !== undefined) to allow explicit null (D-11). */
   transaction_id?: number | null;
 }
@@ -52,7 +55,7 @@ export async function getOpenInvoices(direction: InvoiceDirection): Promise<Invo
   const db = await getDb();
   const cols = `id, direction, factuurnummer, date, counterparty,
                 excl_amount_cents, btw_amount_cents, btw_rate_pct,
-                transaction_id, is_deleted, created_at`;
+                transaction_id, attachment_path, is_deleted, created_at`;
   return db.select<Invoice[]>(
     `SELECT ${cols} FROM invoices
      WHERE direction = $1 AND is_deleted = 0 AND transaction_id IS NULL
@@ -72,7 +75,7 @@ export async function getInvoices(
   const db = await getDb();
   const cols = `id, direction, factuurnummer, date, counterparty,
                 excl_amount_cents, btw_amount_cents, btw_rate_pct,
-                transaction_id, is_deleted, created_at`;
+                transaction_id, attachment_path, is_deleted, created_at`;
   if (dateRange) {
     return db.select<Invoice[]>(
       `SELECT ${cols} FROM invoices
@@ -96,8 +99,8 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<number> 
   const result = await db.execute(
     `INSERT INTO invoices
        (direction, factuurnummer, date, counterparty,
-        excl_amount_cents, btw_amount_cents, btw_rate_pct, transaction_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        excl_amount_cents, btw_amount_cents, btw_rate_pct, transaction_id, attachment_path)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       input.direction,
       input.factuurnummer,
@@ -107,6 +110,7 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<number> 
       input.btw_amount_cents,
       input.btw_rate_pct,
       input.transaction_id ?? null,
+      input.attachment_path ?? null,
     ],
   );
   if (result.lastInsertId === undefined) throw new Error('Invoice aanmaken mislukt: geen lastInsertId teruggegeven');
@@ -130,6 +134,7 @@ export async function updateInvoice(id: number, input: UpdateInvoiceInput): Prom
   if (input.excl_amount_cents !== undefined) { sets.push(`excl_amount_cents = $${idx++}`); params.push(input.excl_amount_cents); }
   if (input.btw_amount_cents  !== undefined) { sets.push(`btw_amount_cents = $${idx++}`);  params.push(input.btw_amount_cents); }
   if (input.btw_rate_pct      !== undefined) { sets.push(`btw_rate_pct = $${idx++}`);      params.push(input.btw_rate_pct); }
+  if (input.attachment_path   !== undefined) { sets.push(`attachment_path = $${idx++}`);   params.push(input.attachment_path ?? null); }
   // D-11: key presence check — allows explicit null to unlink transaction
   if ('transaction_id' in input) { sets.push(`transaction_id = $${idx++}`); params.push(input.transaction_id ?? null); }
 
