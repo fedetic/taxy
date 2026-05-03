@@ -18,6 +18,7 @@ const navItems: NavItem[] = [
   { label: 'Rapporten',    to: '/rapporten' },
   { label: 'BTW Aangifte', to: '/btw-aangifte' },
   { label: 'Instellingen', to: '/instellingen' },
+  { label: 'Importeer',    to: '/import' },
 ]
 
 export function AppShell() {
