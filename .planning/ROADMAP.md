@@ -82,7 +82,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. App displays a prefilled on-screen BTW aangifte form matching the official OB-aangifte layout, with all rubriek amounts filled in and ready for manual transfer to Mijn Belastingdienst
   4. App shows a KOR indicator with a running omzet total and displays a warning when the user's omzet approaches or exceeds the €20K threshold
   5. App shows a deadline countdown (days remaining) for the current open BTW period — one month after quarter end
-**Plans**: TBD
+**Plans**: 4 plans
+- [ ] 05-P0-PLAN.md — Wave 0: Vitest installeren, migration 004 (btw_code op inkomstrekeningen), test-stubs (RED)
+- [ ] 05-P1-PLAN.md — Wave 1: `src/lib/btw.ts` — interfaces, pure functies, SQL, DB-functies; tests GREEN
+- [ ] 05-P2-PLAN.md — Wave 2: UI-componenten `PeriodSelector.tsx`, `KorIndicator.tsx`, `AangifteForm.tsx`
+- [ ] 05-P3-PLAN.md — Wave 3: `BtwPage.tsx` orchestrator + route + nav-item wiring
 **UI hint**: yes
 
 ### Phase 6: Import
