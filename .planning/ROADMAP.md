@@ -106,6 +106,71 @@ Decimal phases appear between their surrounding integers in numeric order.
 **UI hint**: yes
 **Research needed**: yes — validate exact e-boekhouden CSV column headers and MutatieSoort values against a real export before implementation
 
+### Phase 7: UAT (User Acceptance Testing)
+**Goal**: Validate every user-facing workflow end-to-end in a running Tauri app — no mocks, real database, real files.
+**Depends on**: All phases complete (6/6)
+**Requirements**: All requirements (DATA, ACCT, LEDG, INV, RPT, BTW, IMP)
+
+**UAT Scenarios:**
+
+#### S-01: Eerste start (First launch)
+1. Run `npm run tauri dev`
+2. Setup wizard appears — fill in bedrijfsnaam, BTW-nr, KOR = Nee, backup folder
+3. App redirects to Dagboek — confirm no errors, fiscal year shown
+
+#### S-02: Rekeningschema (Chart of accounts)
+1. Go to Rekeningen
+2. Confirm pre-seeded Dutch accounts are present (e.g. 1300 Debiteuren, 1400 Crediteuren, 8000 Omzet)
+3. Create a new account: code `9999`, name `Test Rekening`, type `Kosten`
+4. Rename it to `Test Kosten`; confirm 🔒 system accounts cannot be renamed
+5. Delete `Test Kosten`; confirm it disappears
+
+#### S-03: Dagboek — boeken (Journal entry)
+1. Go to Dagboek → Nieuw dagboek
+2. Create entry: datum vandaag, ref `TEST-001`, debet 1300 Debiteuren €1.000,00, credit 8000 Omzet €1.000,00
+3. Confirm Σ=0 (Verschil = 0,00) and entry saves
+4. Try to save with Σ≠0 — confirm button is disabled / rejected
+5. Edit the entry: change amount to €1.500,00 on both splits — confirm save
+6. Soft-delete the entry — confirm it's gone from the list
+
+#### S-04: Grootboek
+1. Go to Rekeningen → click through to 8000 Omzet
+2. Confirm the €1.500,00 entry appears with running balance
+3. Filter by date range — confirm filtering works
+
+#### S-05: Facturen (Invoices)
+1. Go to Facturen → Verstuurd tab
+2. Create sent invoice: factuurnr `F-2024-001`, datum, klant `ACME`, excl. €500,00, BTW 21% = €105,00
+3. Confirm invoice appears in list with correct totals
+4. Switch to Ontvangen tab → create received invoice similarly
+5. Link the sent invoice to a journal entry (create one if needed)
+
+#### S-06: Rapporten (Reports)
+1. Go to Rapporten
+2. View Winst & Verlies — confirm omzet and kosten rows appear
+3. View Balans — confirm Activa = Passiva + Eigen Vermogen
+4. View Proefbalans — confirm debet totaal = credit totaal
+5. Switch fiscal year — confirm all reports update
+
+#### S-07: BTW Aangifte
+1. Go to BTW Aangifte
+2. Select current quarter
+3. Confirm rubrieken 1a, 5a, 5b, 5c are filled (may be €0 if no BTW-tagged entries yet)
+4. Check KOR indicator is visible
+5. Check deadline countdown shows correct days remaining
+6. Lock the period — confirm status changes to Vergrendeld
+
+#### S-08: Import (e-boekhouden CSV)
+1. Go to Importeer
+2. Click bestand kiezen → select your e-boekhouden export CSV
+3. Confirm preview shows correct row count, summary bar, and no parse errors
+4. Check that amber rows (unknown accounts) appear for any unrecognised rekeningnummers
+5. Remap one amber row to a known account
+6. Click "Importeer N boekingen" — confirm success toast
+7. Go to Dagboek — confirm imported entries appear
+
+**Plans**: 1 plan (interactive walkthrough — no code changes expected)
+
 ## Progress
 
 **Execution Order:**
