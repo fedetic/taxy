@@ -12,6 +12,7 @@ import { JournalPage } from './components/journal/JournalPage'
 import { GrootboekPage } from './components/grootboek/GrootboekPage'
 import { FacturenPage } from './components/facturen/FacturenPage'
 import { RapportenPage } from './components/rapporten/RapportenPage'
+import { BtwPage } from './components/btw/BtwPage'
 import { FiscalYearProvider } from './contexts/FiscalYearContext'
 import { ensureCurrentFiscalYear } from './lib/fiscalYears'
 
@@ -54,6 +55,7 @@ export default function App() {
             <Route path="grootboek/:accountId"   element={<GrootboekPage />} />
             <Route path="facturen"               element={<FacturenPage />} />
             <Route path="rapporten"              element={<RapportenPage />} />
+            <Route path="btw-aangifte"           element={<BtwPage />} />
             <Route path="instellingen"           element={<SettingsPage />} />
           </Route>
         </Routes>
