@@ -2,7 +2,7 @@
 
 **Researched:** 2025-06-21
 **Domain:** e-boekhouden CSV parsing, Tauri file I/O, bulk DB insert, BTW code date-mapping
-**Confidence:** MEDIUM — codebase is fully verified; e-boekhouden CSV column format is ASSUMED (critical gap)
+**Confidence:** HIGH — codebase fully verified; CSV column format confirmed against real export in Wave 0 (2025-06-20)
 
 ---
 
@@ -50,9 +50,16 @@
 
 Phase 6 adds a CSV import pipeline for e-boekhouden mutation history. The feature has two halves: a **parsing/mapping layer** (pure TypeScript, fully unit-testable) and a **commit layer** (DB writes, requires a new `importTransactions()` function because the existing `createJournalEntry()` cannot be composed inside an outer transaction).
 
-The most significant research gap — flagged in CONTEXT.md, STATE.md, and ROADMAP — remains partially open: **the exact column headers of the e-boekhouden CSV export are ASSUMED from the SOAP API schema and Dutch bookkeeping community conventions, not confirmed from a real export file**. All column name claims below carry `[ASSUMED]` tags. The planner must schedule a Wave 0 validation step that compares these assumptions against an actual CSV before building the parser.
+**Wave 0 CSV validation complete (2025-06-20).** A real e-boekhouden export was inspected. All column assumptions below are now CONFIRMED or CORRECTED. Key findings that change the implementation plan:
 
-Everything else is resolved: Eigen Vermogen is account `4000` (VERIFIED), the MutatieSoort enum has 7 values (VERIFIED from the official Python API client), papaparse is the correct choice over manual splitting (Dutch e-boekhouden CSVs often use semicolons as delimiters and may contain quoted fields with embedded commas in `Omschrijving`), and the Tauri dialog + FS plugin combo is already installed and sufficient.
+1. **Delimiter is TAB, not semicolon** — papaparse must use `delimiter: '\t'`
+2. **Columns are fewer than assumed**: only `Nr`, `Datum`, `Soort`, `Bedrag`, `Rekening`, `Tegenrekening`, `Factuur`, `Boekstuk` — no BTW column, no Omschrijving
+3. **`Soort` column uses abbreviated Dutch labels** (not full enum strings like `FactuurVerstuurd`)
+4. **Row structure: one row per transaction** (Rekening + Tegenrekening in same row) — no grouping needed
+5. **BTW code absent from export** — btw_code inferred from Taxy account.btw_code at import time (safe: Phase 5 already uses `COALESCE(s.btw_code, a.btw_code)`)
+6. **Bedrag usually positive**; sign determined by MutatieSoort + account type; Memoriaal and rare corrections may carry negative Bedrag
+
+Eigen Vermogen is account `4000` (VERIFIED from migration 003). Tauri dialog + FS plugin already installed.
 
 **Primary recommendation:** Build the CSV parser, BTW mapper, and MutatieSoort mapper as pure functions in `src/lib/import.ts` first (with Vitest unit tests), then wire up the UI and the DB commit layer.
 
@@ -121,7 +128,21 @@ npm install papaparse @types/papaparse
 | `GeldUitgegeven` | Money spent (no invoice) | DR: expense account · CR: Bank/Kas |
 | `Memoriaal` | Journal/memorial entry (generic) | DR/CR derived from split lines; use for opening balances |
 
-**Important:** The double-entry templates above assume that the CSV's `Rekening` column is the **primary account** (bank or A/R or A/P) and `TegenrekeningCode` per split line is the **contra-account**. This matches the SOAP API model. [ASSUMED — CSV may encode this differently]
+**CONFIRMED from real export:** The CSV has `Rekening` (primary account) and `Tegenrekening` (contra account) as separate columns in the same row — one row per transaction. No grouping by Mutatienummer is needed.
+
+**CORRECTED: Soort column uses abbreviated Dutch labels (not full enum strings):**
+
+| CSV `Soort` value | Full MutatieSoort | Double-entry template |
+|-------------------|-------------------|-----------------------|
+| `Fact verst` | FactuurVerstuurd | DR: Debiteuren (AR) · CR: Omzet + BTW schuld |
+| `Fact ontv` | FactuurOntvangen | DR: Kosten · CR: Crediteuren (AP) |
+| `Factbet ontv` | FactuurbetalingOntvangen | DR: Bank · CR: Debiteuren (AR) |
+| `Factbet verst` | FactuurbetalingVerstuurd | DR: Crediteuren (AP) · CR: Bank |
+| `Geld ontv` | GeldOntvangen | DR: Bank · CR: income/AR account |
+| `Geld uitg` | GeldUitgegeven | DR: expense account · CR: Bank |
+| `Memoriaal` | Memoriaal | DR/CR from account types + Bedrag sign |
+
+**Sign convention:** For most MutatieSoort values, Bedrag is positive and the split sign is determined by account type (asset debit = positive, liability credit = negative). For Memoriaal, Bedrag may be negative — use the sign directly.
 
 ### BTW Code Values [VERIFIED: github.com/dennisbakhuis/eboekhouden-python/blob/main/eboekhouden_python/constants/btw_code.py]
 
@@ -143,32 +164,39 @@ The following codes appear in e-boekhouden. Only those relevant to D-06 (HOOG_VE
 
 Any e-boekhouden BTW codes not listed above (e.g. `VERL_VERK`, `AFW`, `BU_EU_VERK`) → map to `GEEN` (no Taxy equivalent in v1 scope).
 
-### Assumed CSV Column Headers [ASSUMED — must validate in Wave 0]
+### Confirmed CSV Column Headers [CONFIRMED from real export — 2025-06-20]
 
 ```
-Mutatienummer ; Datum ; Rekening ; Naam ; Omschrijving ; MutatieSoort ;
-BedragExclBTW ; BTWBedrag ; BedragInclBTW ; TegenrekeningCode ; TegenrekeningNaam ;
-BTWCode ; Factuurnummer ; Betalingskenmerk
+Nr  Datum  Soort  Bedrag  Rekening  Tegenrekening  Factuur  Boekstuk
 ```
 
-- **Delimiter:** semicolon (`;`) — Dutch locale convention [ASSUMED]
-- **Date format:** `DD-MM-YYYY` — Dutch locale convention [ASSUMED]
-- **Amount format:** Dutch comma decimal notation e.g. `1.234,56` — use `parseDutchAmountToCents()` [ASSUMED]
-- **One row per split line** (TegenrekeningCode) — multiple rows share same Mutatienummer [ASSUMED]
-- **Encoding:** Windows-1252 or UTF-8 — Dutch software commonly uses Windows-1252 [ASSUMED]
+- **Delimiter:** TAB (`\t`) [CORRECTED from semicolon assumption]
+- **Date format:** `DD-MM-YYYY` [CONFIRMED]
+- **Amount format:** Dutch comma decimal notation e.g. `21,78` — use `parseDutchAmountToCents()` [CONFIRMED]
+- **Row structure:** One row per transaction (Rekening + Tegenrekening in same row) [CORRECTED from split-per-row assumption]
+- **No BTW code column** [CORRECTED — btw_code inferred from account.btw_code at import time]
+- **No Omschrijving column** [CORRECTED — description built from Soort + Factuur/Boekstuk]
+- **Header rows:** File has ~3 non-data header lines before column headers (company name, blank, "Mutaties (N)")
+- **Encoding:** assumed UTF-8 (TAB-separated files from web apps typically UTF-8)
+- **Nr:** mutation sequence number (use as reference/deduplication key)
+- **Factuur:** invoice number (can be empty)
+- **Boekstuk:** document reference (can be empty)
 
-### Opening Balance Row Detection [ASSUMED]
+### Opening Balance Row Detection [UPDATED]
 
 ```typescript
-function isOpeningBalance(soort: string, omschrijving: string): boolean {
+// No Omschrijving column available — detect by Soort value only.
+// Memoriaal rows with empty Factuur and Boekstuk containing "beginsaldo" are opening balances.
+// In practice: look for Soort === 'Memoriaal' — user will need to verify Boekstuk/Factuur content.
+export function isOpeningBalance(row: EbRow): boolean {
   return (
-    soort === 'Memoriaal' &&
-    /beginsaldo|openingsbalans/i.test(omschrijving)
+    row.Soort === 'Memoriaal' &&
+    /beginsaldo|openingsbalans/i.test((row.Boekstuk ?? '') + (row.Factuur ?? ''))
   );
 }
 ```
 
-For opening balance rows, replace the e-boekhouden contra-account with Eigen Vermogen (account code `4000`). [ASSUMED — user may use different omschrijving; Wave 0 must validate]
+For opening balance rows, contra-account is Eigen Vermogen (account code `4000` VERIFIED).
 
 ---
 
@@ -426,12 +454,17 @@ async function selectAndReadCsv(): Promise<string | null> {
 ### papaparse configuration for e-boekhouden CSV
 
 ```typescript
-const result = Papa.parse<EbRow>(csvText, {
-  header: true,           // First row = column names
-  delimiter: ';',         // [ASSUMED] Dutch locale semicolon delimiter
+// Skip non-data header lines (company info, blank, "Mutaties (N)" count line)
+// then find the actual column header row by looking for "Nr" as first field.
+const lines = csvText.split('\n');
+const headerIdx = lines.findIndex(l => l.startsWith('Nr\t') || l.startsWith('"Nr"'));
+const dataPortion = headerIdx >= 0 ? lines.slice(headerIdx).join('\n') : csvText;
+
+const result = Papa.parse<EbRow>(dataPortion, {
+  header: true,           // First row = column names (Nr, Datum, Soort, ...)
+  delimiter: '\t',        // [CONFIRMED] TAB delimiter
   skipEmptyLines: true,   // Ignore blank rows at end of file
   dynamicTyping: false,   // Keep everything as strings; we parse amounts manually
-  encoding: 'UTF-8',      // readTextFile default; if Windows-1252 causes issues, try latin1
 });
 
 if (result.errors.length > 0) {
@@ -440,7 +473,7 @@ if (result.errors.length > 0) {
 const rows: EbRow[] = result.data;
 ```
 
-**If delimiter is unknown:** Use `delimiter: ''` to trigger papaparse auto-detection (falls back to comma if ambiguous — test against real file in Wave 0).
+**Note:** The file has ~3 header lines before the column row. Skip them by finding the line starting with `Nr\t`.
 
 ---
 
@@ -478,11 +511,12 @@ export function mapBtwCode(ebCode: string | null, dateIso: string): TaxyBtwCode 
 ### Opening Balance Detection
 
 ```typescript
-// Source: D-07 from CONTEXT.md [ASSUMED — validate Omschrijving content in Wave 0]
-export function isOpeningBalance(soort: string, omschrijving: string): boolean {
+// Source: D-07 from CONTEXT.md [CONFIRMED format — no Omschrijving column]
+// Check Boekstuk and Factuur fields for beginsaldo keywords.
+export function isOpeningBalance(row: EbRow): boolean {
   return (
-    soort === 'Memoriaal' &&
-    /beginsaldo|openingsbalans/i.test(omschrijving.trim())
+    row.Soort === 'Memoriaal' &&
+    /beginsaldo|openingsbalans/i.test(((row.Boekstuk ?? '') + ' ' + (row.Factuur ?? '')).trim())
   );
 }
 ```

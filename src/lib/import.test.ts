@@ -51,19 +51,20 @@ describe('mapBtwCode', () => {
 })
 
 // ─── isOpeningBalance ─────────────────────────────────────────────────────────
-// NOTE: Field names (Soort/MutatieSoort, Omschrijving) will be updated after
-// Wave 0 CSV validation confirms the real column names.
+// CONFIRMED column names from Wave 0 CSV validation:
+// - Soort column (abbreviated Dutch, e.g. 'Memoriaal')
+// - No Omschrijving column — check Boekstuk and Factuur fields instead
 describe('isOpeningBalance', () => {
-  it('detects Memoriaal row with "beginsaldo" in omschrijving', () => {
-    expect(isOpeningBalance({ Soort: 'Memoriaal', Omschrijving: 'Beginsaldo 2020' } as any)).toBe(true)
+  it('detects Memoriaal row with "beginsaldo" in Boekstuk', () => {
+    expect(isOpeningBalance({ Soort: 'Memoriaal', Boekstuk: 'Beginsaldo 2020', Factuur: '' } as any)).toBe(true)
   })
-  it('detects case-insensitive "opening balance"', () => {
-    expect(isOpeningBalance({ Soort: 'Memoriaal', Omschrijving: 'Opening Balance' } as any)).toBe(true)
+  it('detects case-insensitive "openingsbalans" in Factuur', () => {
+    expect(isOpeningBalance({ Soort: 'Memoriaal', Boekstuk: '', Factuur: 'openingsbalans' } as any)).toBe(true)
   })
-  it('FactuurVerstuurd → false', () => {
-    expect(isOpeningBalance({ Soort: 'FactuurVerstuurd', Omschrijving: 'Factuur 1' } as any)).toBe(false)
+  it('Fact verst → false', () => {
+    expect(isOpeningBalance({ Soort: 'Fact verst', Boekstuk: '', Factuur: 'INV-001' } as any)).toBe(false)
   })
   it('Memoriaal without beginsaldo keyword → false', () => {
-    expect(isOpeningBalance({ Soort: 'Memoriaal', Omschrijving: 'Correctie boeking' } as any)).toBe(false)
+    expect(isOpeningBalance({ Soort: 'Memoriaal', Boekstuk: 'Correctie', Factuur: '' } as any)).toBe(false)
   })
 })
