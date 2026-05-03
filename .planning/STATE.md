@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 
 ## Current Position
 
-Phase: 5 of 6 (BTW Engine) — VERIFIED ✅
-Plan: P3 of P3 complete (BtwPage orchestrator, /btw-aangifte route, AppShell nav item)
-Status: Phase 5 COMPLETE AND VERIFIED — all BTW-01 through BTW-05 success criteria met
-Last activity: 2025-06-20 — Phase 5 verified; BTW engine (rubriek calc, period management, OB-aangifte form, KOR indicator, deadline countdown) fully delivered
+Phase: 6 of 6 (Import)
+Plan: P1 of P3 complete (import.ts — pure functions + DB commit layer)
+Status: In progress — P1 complete; P2 (ImportPage UI) and P3 (preview + route) remaining
+Last activity: 2026-05-03 — Phase 6 P1 complete; all 16 Vitest tests GREEN; tsc clean
 
-Progress: [█████████░] ~85%
+Progress: [█████████░] ~90%
 
 ## Performance Metrics
 
@@ -66,6 +66,10 @@ Recent decisions affecting current work:
 - [03-P3]: BTW auto-calc via decimal.js ROUND_HALF_UP triggered on exclInput and btwRatePct changes
 - [03-P3]: Inline form pattern (no modal) for both create and edit; edit replaces table row via colSpan=8
 - [03-P3]: Tab switch (SENT/RECEIVED) resets showForm + editingId and re-fetches invoices
+- [06-P1]: mapBtwCode maps all historical BTW variants 1:1 to their modern Taxy equivalent (LAAG_VERK → LAAG_VERK_9, HOOG_VERK → HOOG_VERK_21, etc.)
+- [06-P1]: Memoriaal positive Bedrag → DR Tegenrekening / CR Rekening (rekeningSign = -1)
+- [06-P1]: btw_code = null on all imported splits; inferred from account.btw_code via COALESCE in Phase 5 SQL
+- [06-P1]: Opening balance detection: Soort === 'Memoriaal' AND /beginsaldo|openingsbalans/i matches Boekstuk+Factuur
 
 ### Pending Todos
 
@@ -73,7 +77,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 6]: e-boekhouden CSV column format is not guaranteed stable — validate against a real export file before starting Phase 6 implementation
+- [Phase 6 RESOLVED]: e-boekhouden CSV column format validated against real export in Wave 0 — TAB delimiter, 8 columns confirmed
 - [Post-v1]: Digipoort new REST API docs not publicly available as of 2026-05-02 — must obtain from Logius before v2 Digipoort work begins
 
 ## Deferred Items
@@ -87,6 +91,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-02
-Stopped at: Phase 3 P3 complete — InvoiceForm (BTW auto-calc, TransactionPicker), FacturenPage (tabs, inline form, soft delete), facturen route delivered
-Resume file: .planning/phases/04-btw-aangifte/ (Phase 4 — BTW Aangifte)
+Last session: 2026-05-03
+Stopped at: Phase 6 P1 complete — import.ts (pure functions + DB commit layer); 16/16 tests GREEN
+Resume file: .planning/phases/06-import/06-P2-PLAN.md (ImportPage UI)
