@@ -3,7 +3,6 @@
 // NOTE: src/lib/import.ts is created in Wave 1. These stubs are RED until then.
 import { describe, it, expect } from 'vitest'
 
-// @ts-expect-error — import.ts created in P1
 import { parseDutchDate, mapBtwCode, isOpeningBalance } from './import'
 
 // ─── parseDutchDate ───────────────────────────────────────────────────────────
