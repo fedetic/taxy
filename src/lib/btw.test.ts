@@ -6,7 +6,6 @@ import {
   mapRowsToRubrieken,
   getQuarterDateRange,
   getBtwDeadline,
-  getDaysUntilDeadline,
   getKorStatus,
   getCurrentQuarter,
 } from './btw'
