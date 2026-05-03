@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 
 ## Current Position
 
-Phase: 3 of 6 (UI & Invoice Tracking)
-Plan: 3 of 3 in current phase (P3 complete — FacturenPage with inline form, BTW auto-calc, TransactionPicker done)
-Status: Phase 3 COMPLETE — P1, P2, and P3 all delivered
-Last activity: 2026-05-02 — Phase 3 P3 complete; InvoiceForm, FacturenPage, facturen route delivered
+Phase: 5 of 6 (BTW Engine) — VERIFIED ✅
+Plan: P3 of P3 complete (BtwPage orchestrator, /btw-aangifte route, AppShell nav item)
+Status: Phase 5 COMPLETE AND VERIFIED — all BTW-01 through BTW-05 success criteria met
+Last activity: 2025-06-20 — Phase 5 verified; BTW engine (rubriek calc, period management, OB-aangifte form, KOR indicator, deadline countdown) fully delivered
 
-Progress: [████████░░] ~60%
+Progress: [█████████░] ~85%
 
 ## Performance Metrics
 
