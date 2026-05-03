@@ -120,7 +120,7 @@ export function FacturenPage() {
               <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">Totaal</th>
               <th className="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">Status</th>
               <th className="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">Bijlage</th>
-              <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">Acties</th>
+              <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wide sticky right-0 bg-gray-50">Acties</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -145,7 +145,7 @@ export function FacturenPage() {
                   </td>
                 </tr>
               ) : (
-                <tr key={inv.id} className="hover:bg-gray-50">
+                <tr key={inv.id} className="hover:bg-gray-50 group">
                   <td className="px-4 py-2 font-mono text-xs text-gray-800">{inv.factuurnummer}</td>
                   <td className="px-4 py-2 text-gray-700 whitespace-nowrap">{inv.date}</td>
                   <td className="px-4 py-2 text-gray-700">{inv.counterparty}</td>
@@ -167,7 +167,7 @@ export function FacturenPage() {
                       </button>
                     ) : '–'}
                   </td>
-                  <td className="px-4 py-2 text-right whitespace-nowrap">
+                  <td className="px-4 py-2 text-right whitespace-nowrap sticky right-0 bg-white group-hover:bg-gray-50 border-l border-gray-100">
                     <button onClick={() => { setEditingId(inv.id); setShowForm(false); }}
                       className="text-blue-600 hover:text-blue-800 text-xs mr-3">Bewerken</button>
                     <button onClick={() => handleDelete(inv)}

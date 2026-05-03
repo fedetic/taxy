@@ -110,16 +110,16 @@ export async function createJournalEntry(input: CreateJournalEntryInput): Promis
     );
     const reference = String(refRows[0]?.next_ref ?? 1);
 
-    await db.execute(
+    const txResult = await db.execute(
       `INSERT INTO transactions (date, description, reference, fiscal_year_id, is_deleted)
        VALUES ($1, $2, $3, $4, 0)`,
       [date, description, reference, fiscal_year_id]
     );
 
-    const txRows = await db.select<{ id: number }[]>(
-      'SELECT last_insert_rowid() AS id'
-    );
-    const transactionId = txRows[0].id;
+    // Use lastInsertId from the execute result — do NOT use last_insert_rowid() via a
+    // separate SELECT because the pool may route that query to a different connection.
+    const transactionId = txResult.lastInsertId;
+    if (!transactionId) throw new Error('Boeking aanmaken mislukt: geen lastInsertId teruggegeven.');
 
     for (const split of splits) {
       await db.execute(
