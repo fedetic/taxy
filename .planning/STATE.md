@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 6 of 6 (Import)
-Plan: P1 of P3 complete (import.ts — pure functions + DB commit layer)
-Status: In progress — P1 complete; P2 (ImportPage UI) and P3 (preview + route) remaining
-Last activity: 2026-05-03 — Phase 6 P1 complete; all 16 Vitest tests GREEN; tsc clean
+Plan: P2 of P3 complete (ImportPreview + ImportPage UI components)
+Status: In progress — P1+P2 complete; P3 (route registration + AppShell nav) remaining
+Last activity: 2026-05-03 — Phase 6 P2 complete; ImportPage + ImportPreview; tsc clean; npm run build ✓
 
 Progress: [█████████░] ~90%
 
@@ -67,9 +67,14 @@ Recent decisions affecting current work:
 - [03-P3]: Inline form pattern (no modal) for both create and edit; edit replaces table row via colSpan=8
 - [03-P3]: Tab switch (SENT/RECEIVED) resets showForm + editingId and re-fetches invoices
 - [06-P1]: mapBtwCode maps all historical BTW variants 1:1 to their modern Taxy equivalent (LAAG_VERK → LAAG_VERK_9, HOOG_VERK → HOOG_VERK_21, etc.)
+- [06-P2]: ImportPage uses pick→preview phase state machine (clone of BtwPage.tsx)
+- [06-P2]: Inline account remapping shown for unresolvedAccountCode rows with window.confirm gate before committing with unknowns
 - [06-P1]: Memoriaal positive Bedrag → DR Tegenrekening / CR Rekening (rekeningSign = -1)
 - [06-P1]: btw_code = null on all imported splits; inferred from account.btw_code via COALESCE in Phase 5 SQL
 - [06-P1]: Opening balance detection: Soort === 'Memoriaal' AND /beginsaldo|openingsbalans/i matches Boekstuk+Factuur
+- [06-P2]: remaps held in ImportPreview local state (Record<rowNumber, accountId>); applied to splits in handleConfirm by replacing account_id=0 placeholder
+- [06-P2]: ImportPage uses pick→preview phase state machine (clone of BtwPage.tsx)
+- [06-P2]: Inline account remapping shown for unresolvedAccountCode rows with window.confirm gate before committing with unknowns
 
 ### Pending Todos
 
@@ -92,5 +97,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-05-03
-Stopped at: Phase 6 P1 complete — import.ts (pure functions + DB commit layer); 16/16 tests GREEN
-Resume file: .planning/phases/06-import/06-P2-PLAN.md (ImportPage UI)
+Stopped at: Phase 6 P2 complete — ImportPage + ImportPreview UI components; npm run build ✓
+Resume file: .planning/phases/06-import/06-P3-PLAN.md (route registration + AppShell nav)
