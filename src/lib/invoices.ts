@@ -44,6 +44,24 @@ export interface UpdateInvoiceInput {
 }
 
 /**
+ * Return all non-deleted invoices that have not yet been linked to a
+ * payment transaction (transaction_id IS NULL), for the given direction.
+ * Used to populate the "open posten" picker in the Mutaties form.
+ */
+export async function getOpenInvoices(direction: InvoiceDirection): Promise<Invoice[]> {
+  const db = await getDb();
+  const cols = `id, direction, factuurnummer, date, counterparty,
+                excl_amount_cents, btw_amount_cents, btw_rate_pct,
+                transaction_id, is_deleted, created_at`;
+  return db.select<Invoice[]>(
+    `SELECT ${cols} FROM invoices
+     WHERE direction = $1 AND is_deleted = 0 AND transaction_id IS NULL
+     ORDER BY date DESC, id DESC`,
+    [direction],
+  );
+}
+
+/**
  * Return all non-deleted invoices for a given direction,
  * optionally filtered to a fiscal-year date range, newest first.
  */

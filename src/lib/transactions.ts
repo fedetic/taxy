@@ -88,8 +88,9 @@ export async function getTransactions(fiscal_year_id: number): Promise<Transacti
  * Validates Σ=0 before inserting.
  * Throws if splits.length < 2 or Σ ≠ 0.
  * Auto-generates a sequential reference number within the fiscal year (D-14).
+ * Returns the new transaction id (used to link invoice payments).
  */
-export async function createJournalEntry(input: CreateJournalEntryInput): Promise<void> {
+export async function createJournalEntry(input: CreateJournalEntryInput): Promise<number> {
   const { date, description, fiscal_year_id, splits } = input;
 
   if (splits.length < 2) throw new Error('Een boeking vereist minimaal 2 regels.');
@@ -129,6 +130,7 @@ export async function createJournalEntry(input: CreateJournalEntryInput): Promis
     }
 
     await db.execute('COMMIT', []);
+    return transactionId;
   } catch (err) {
     await db.execute('ROLLBACK', []);
     throw err;
