@@ -33,6 +33,8 @@ interface SplitRow {
   sign: '+' | '-';
   amountInput: string;  // Dutch comma format, always positive e.g. "1.234,56"
   memo: string;
+  /** null = geen BTW; 9 = laag tarief; 21 = hoog tarief */
+  btwRatePct: null | 9 | 21;
 }
 
 interface JournalEntryFormProps {
@@ -83,6 +85,25 @@ const TYPE_COLOR: Record<AccountType, string> = {
   EQUITY:    'text-purple-600 bg-purple-50',
 };
 
+/** Extract BTW rate from a btw_code string (for pre-filling edit mode). */
+function extractBtwRate(btw_code: string | null | undefined): null | 9 | 21 {
+  if (!btw_code) return null;
+  if (btw_code.includes('21')) return 21;
+  if (btw_code.includes('9'))  return 9;
+  return null;
+}
+
+/**
+ * Convert a user-chosen BTW rate + account type to the correct btw_code string.
+ * INCOME accounts use VERK (verkoop), EXPENSE accounts use INK (inkoop).
+ */
+function resolveBtwCode(rate: null | 9 | 21, accountType: AccountType | undefined): string | null {
+  if (!rate || !accountType) return null;
+  if (accountType === 'INCOME') return rate === 21 ? 'HOOG_VERK_21' : 'LAAG_VERK_9';
+  if (accountType === 'EXPENSE') return rate === 21 ? 'HOOG_INK_21'  : 'LAAG_INK_9';
+  return null; // ASSET/LIABILITY/EQUITY: geen BTW
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function JournalEntryForm({
@@ -115,6 +136,7 @@ export function JournalEntryForm({
             sign: naturalAmount >= 0 ? '+' : '-',
             amountInput: formatAmountFromCents(Math.abs(naturalAmount)),
             memo: s.memo ?? '',
+            btwRatePct: extractBtwRate(s.btw_code),
           };
         })
       );
@@ -126,8 +148,8 @@ export function JournalEntryForm({
       setDate(clampedDate);
       setDescription('');
       setRows([
-        { key: '0', account_id: null, sign: '+', amountInput: '', memo: '' },
-        { key: '1', account_id: null, sign: '+', amountInput: '', memo: '' },
+        { key: '0', account_id: null, sign: '+', amountInput: '', memo: '', btwRatePct: null },
+        { key: '1', account_id: null, sign: '+', amountInput: '', memo: '', btwRatePct: null },
       ]);
     }
     setErrors([]);
@@ -194,7 +216,7 @@ export function JournalEntryForm({
         account_id: row.account_id!,
         amount_cents: absCents * signFactor * mult,
         memo: row.memo.trim() || undefined,
-        btw_code: account?.btw_code ?? undefined,
+        btw_code: resolveBtwCode(row.btwRatePct, account?.type) ?? account?.btw_code ?? undefined,
       };
     });
 
@@ -216,11 +238,21 @@ export function JournalEntryForm({
   // ─── Row helpers ──────────────────────────────────────────────────────────
 
   function updateRow(key: string, patch: Partial<SplitRow>) {
-    setRows(prev => prev.map(r => (r.key === key ? { ...r, ...patch } : r)));
+    setRows(prev => {
+      const updated = prev.map(r => (r.key === key ? { ...r, ...patch } : r));
+      // When exactly 2 rows: auto-mirror amount to the other row if it's still empty
+      if ('amountInput' in patch && prev.length === 2) {
+        const otherEmpty = updated.filter(r => r.key !== key && !r.amountInput.trim());
+        if (otherEmpty.length === 1) {
+          return updated.map(r => r.key === otherEmpty[0].key ? { ...r, amountInput: patch.amountInput! } : r);
+        }
+      }
+      return updated;
+    });
   }
 
   function addRow() {
-    setRows(prev => [...prev, { key: String(Date.now()), account_id: null, sign: '+', amountInput: '', memo: '' }]);
+    setRows(prev => [...prev, { key: String(Date.now()), account_id: null, sign: '+', amountInput: '', memo: '', btwRatePct: null }]);
   }
 
   function removeRow(key: string) {
@@ -270,6 +302,7 @@ export function JournalEntryForm({
               <th className="text-left py-2 pr-2 text-xs font-medium text-gray-500 w-2/5">Rekening</th>
               <th className="text-left py-2 px-2 text-xs font-medium text-gray-500 w-14">+/−</th>
               <th className="text-left py-2 px-2 text-xs font-medium text-gray-500 w-36">Bedrag</th>
+              <th className="text-left py-2 px-2 text-xs font-medium text-gray-500 w-20">BTW</th>
               <th className="text-left py-2 px-2 text-xs font-medium text-gray-500">Memo</th>
               <th className="w-8"></th>
             </tr>
@@ -322,6 +355,25 @@ export function JournalEntryForm({
                       placeholder="0,00"
                       className="w-full border border-gray-300 rounded px-2 py-1 text-sm text-right font-mono focus:outline-none focus:ring-1 focus:ring-blue-400"
                     />
+                  </td>
+                  {/* BTW rate — only for INCOME/EXPENSE accounts */}
+                  <td className="py-1.5 px-2">
+                    {(selectedAccount?.type === 'INCOME' || selectedAccount?.type === 'EXPENSE') ? (
+                      <select
+                        value={row.btwRatePct ?? ''}
+                        onChange={e => {
+                          const v = e.target.value;
+                          updateRow(row.key, { btwRatePct: v === '' ? null : Number(v) as 9 | 21 });
+                        }}
+                        className="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
+                      >
+                        <option value="">Geen (0%)</option>
+                        <option value="9">9%</option>
+                        <option value="21">21%</option>
+                      </select>
+                    ) : (
+                      <span className="text-xs text-gray-400 px-2">—</span>
+                    )}
                   </td>
                   {/* Memo */}
                   <td className="py-1.5 px-2">
