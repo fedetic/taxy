@@ -98,7 +98,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Import correctly maps historical BTW codes: LAAG_VERK → 6% (pre-2019), LAAG_VERK_9 → 9% (post-2019), HOOG_VERK → 19% (pre-2012), HOOG_VERK_21 → 21%
   3. User sees a preview of all mapped journal entries before committing; cancelling the preview writes nothing to the database
   4. Import detects beginsaldo / Memoriaal opening balance entries and converts them to correctly balanced journal entries (contra-account: Eigen Vermogen)
-**Plans**: TBD
+**Plans**: 4 plans
+- [ ] 06-P0-PLAN.md — Wave 0: npm install papaparse, RED test stubs, manual CSV format validation checkpoint
+- [ ] 06-P1-PLAN.md — Wave 1: `src/lib/import.ts` — interfaces, pure functions (TDD GREEN), importTransactions DB function
+- [ ] 06-P2-PLAN.md — Wave 2: `ImportPreview.tsx` (table + summary bar + inline remapping) + `ImportPage.tsx` (pick→preview→commit orchestrator)
+- [ ] 06-P3-PLAN.md — Wave 3: `/import` route in App.tsx + "Importeer" nav item in AppShell; full build + test suite GREEN
 **UI hint**: yes
 **Research needed**: yes — validate exact e-boekhouden CSV column headers and MutatieSoort values against a real export before implementation
 
