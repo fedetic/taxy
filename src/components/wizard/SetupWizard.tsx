@@ -63,9 +63,10 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
         ['backup_folder', values.backupFolder],
         ['setup_complete', '1'],
       ]);
-      onComplete();
+      await onComplete();
     } catch (err) {
       console.error('Setup failed:', err);
+      form.setError('root', { message: 'Opslaan mislukt. Controleer de console voor details.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -145,6 +146,12 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
               </p>
             )}
           </div>
+
+          {form.formState.errors.root && (
+            <p className="text-red-500 text-sm text-center">
+              {form.formState.errors.root.message}
+            </p>
+          )}
 
           <button
             type="submit"
