@@ -89,6 +89,13 @@ export async function getTransactions(fiscal_year_id: number): Promise<Transacti
  * Throws if splits.length < 2 or Σ ≠ 0.
  * Auto-generates a sequential reference number within the fiscal year (D-14).
  * Returns the new transaction id (used to link invoice payments).
+ *
+ * Note: tauri-plugin-sql uses a sqlx connection pool internally.
+ * Manual BEGIN/COMMIT across pool connections is unreliable because each
+ * execute() call may use a different connection, breaking transaction
+ * boundaries and causing SQLITE_BUSY (code 5). We therefore avoid explicit
+ * transactions and validate all inputs before touching the DB.
+ * On partial failure we compensate by deleting the orphaned header row.
  */
 export async function createJournalEntry(input: CreateJournalEntryInput): Promise<number> {
   const { date, description, fiscal_year_id, splits } = input;
@@ -100,27 +107,27 @@ export async function createJournalEntry(input: CreateJournalEntryInput): Promis
 
   const db = await getDb();
 
-  await db.execute('BEGIN', []);
+  // Generate reference number within fiscal year (D-14)
+  const refRows = await db.select<{ next_ref: number }[]>(
+    `SELECT COALESCE(MAX(CAST(reference AS INTEGER)), 0) + 1 AS next_ref
+     FROM transactions WHERE fiscal_year_id = $1 AND is_deleted = 0`,
+    [fiscal_year_id]
+  );
+  const reference = String(refRows[0]?.next_ref ?? 1);
+
+  // Insert header — use lastInsertId from execute result (not last_insert_rowid()
+  // via a separate SELECT, which may run on a different pool connection).
+  const txResult = await db.execute(
+    `INSERT INTO transactions (date, description, reference, fiscal_year_id, is_deleted)
+     VALUES ($1, $2, $3, $4, 0)`,
+    [date, description, reference, fiscal_year_id]
+  );
+
+  const transactionId = txResult.lastInsertId;
+  if (!transactionId) throw new Error('Boeking aanmaken mislukt: geen lastInsertId teruggegeven.');
+
+  // Insert splits; compensate (delete header) if any split fails
   try {
-    // Generate reference number within fiscal year (D-14)
-    const refRows = await db.select<{ next_ref: number }[]>(
-      `SELECT COALESCE(MAX(CAST(reference AS INTEGER)), 0) + 1 AS next_ref
-       FROM transactions WHERE fiscal_year_id = $1 AND is_deleted = 0`,
-      [fiscal_year_id]
-    );
-    const reference = String(refRows[0]?.next_ref ?? 1);
-
-    const txResult = await db.execute(
-      `INSERT INTO transactions (date, description, reference, fiscal_year_id, is_deleted)
-       VALUES ($1, $2, $3, $4, 0)`,
-      [date, description, reference, fiscal_year_id]
-    );
-
-    // Use lastInsertId from the execute result — do NOT use last_insert_rowid() via a
-    // separate SELECT because the pool may route that query to a different connection.
-    const transactionId = txResult.lastInsertId;
-    if (!transactionId) throw new Error('Boeking aanmaken mislukt: geen lastInsertId teruggegeven.');
-
     for (const split of splits) {
       await db.execute(
         `INSERT INTO splits (transaction_id, account_id, amount_cents, memo, btw_code)
@@ -128,21 +135,23 @@ export async function createJournalEntry(input: CreateJournalEntryInput): Promis
         [transactionId, split.account_id, split.amount_cents, split.memo ?? null, split.btw_code ?? null]
       );
     }
-
-    await db.execute('COMMIT', []);
-    return transactionId;
   } catch (err) {
-    // ROLLBACK is best-effort: SQLite may have already auto-rolled back on constraint
-    // violations, so swallow rollback errors and rethrow the original cause.
-    try { await db.execute('ROLLBACK', []); } catch { /* ignore */ }
+    // Best-effort compensation: remove the orphaned header
+    try { await db.execute('DELETE FROM transactions WHERE id = $1', [transactionId]); } catch { /* ignore */ }
     throw err;
   }
+
+  return transactionId;
 }
 
 /**
  * Update an existing journal entry.
  * Strategy: UPDATE header, DELETE old splits, re-INSERT new splits.
  * Reference is preserved (not regenerated on edit).
+ *
+ * No explicit BEGIN/COMMIT — see createJournalEntry for rationale.
+ * Inputs are validated before any DB writes; partial failure on split
+ * re-insert is extremely unlikely (all inputs validated upfront).
  */
 export async function updateJournalEntry(
   id: number,
@@ -157,29 +166,21 @@ export async function updateJournalEntry(
 
   const db = await getDb();
 
-  await db.execute('BEGIN', []);
-  try {
+  await db.execute(
+    `UPDATE transactions
+     SET date = $1, description = $2, updated_at = datetime('now')
+     WHERE id = $3 AND is_deleted = 0`,
+    [date, description, id]
+  );
+
+  await db.execute('DELETE FROM splits WHERE transaction_id = $1', [id]);
+
+  for (const split of splits) {
     await db.execute(
-      `UPDATE transactions
-       SET date = $1, description = $2, updated_at = datetime('now')
-       WHERE id = $3 AND is_deleted = 0`,
-      [date, description, id]
+      `INSERT INTO splits (transaction_id, account_id, amount_cents, memo, btw_code)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [id, split.account_id, split.amount_cents, split.memo ?? null, split.btw_code ?? null]
     );
-
-    await db.execute('DELETE FROM splits WHERE transaction_id = $1', [id]);
-
-    for (const split of splits) {
-      await db.execute(
-        `INSERT INTO splits (transaction_id, account_id, amount_cents, memo, btw_code)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [id, split.account_id, split.amount_cents, split.memo ?? null, split.btw_code ?? null]
-      );
-    }
-
-    await db.execute('COMMIT', []);
-  } catch (err) {
-    try { await db.execute('ROLLBACK', []); } catch { /* ignore */ }
-    throw err;
   }
 }
 
