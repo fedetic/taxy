@@ -68,7 +68,7 @@ export function JournalPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">Dagboek</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Mutaties</h1>
           <p className="text-xs text-gray-400 mt-0.5">Boekjaar {activeFiscalYear.year}</p>
         </div>
         <button

@@ -10,12 +10,14 @@ import { getTransactions } from '../../lib/transactions';
 import { formatCents } from '../../lib/format';
 import { InvoiceForm } from './InvoiceForm';
 import { TransactionSummary } from './TransactionPicker';
+import { getContacts } from '../../lib/contacts';
 
 export function FacturenPage() {
   const { activeFiscalYear } = useFiscalYear();
   const [tab, setTab]           = useState<InvoiceDirection>('SENT');
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [transactions, setTransactions] = useState<TransactionSummary[]>([]);
+  const [contacts, setContacts] = useState<string[]>([]);
   const [loading, setLoading]   = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -29,9 +31,10 @@ export function FacturenPage() {
   const reload = useCallback(async () => {
     if (!activeFiscalYear) return;
     const dateRange = { from: activeFiscalYear.start_date, to: activeFiscalYear.end_date };
-    const [invs, txs] = await Promise.all([
+    const [invs, txs, ctcts] = await Promise.all([
       getInvoices(tab, dateRange),
       getTransactions(activeFiscalYear.id),
+      getContacts(),
     ]);
     setInvoices(invs);
     setTransactions(txs.map(t => ({
@@ -40,6 +43,7 @@ export function FacturenPage() {
       date: t.date,
       description: t.description,
     })));
+    setContacts(ctcts);
   }, [activeFiscalYear, tab]);
 
   // Reload when FY or tab changes; reset form state
@@ -120,6 +124,7 @@ export function FacturenPage() {
           direction={tab}
           initial={null}
           transactions={transactions}
+          contacts={contacts}
           onSave={() => {
             setShowForm(false);
             showToast('Factuur opgeslagen.', 'success');
@@ -178,6 +183,7 @@ export function FacturenPage() {
                       direction={tab}
                       initial={inv}
                       transactions={transactions}
+                      contacts={contacts}
                       onSave={() => {
                         setEditingId(null);
                         showToast('Factuur bijgewerkt.', 'success');

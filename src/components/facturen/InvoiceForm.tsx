@@ -14,16 +14,18 @@ import {
 } from '../../lib/invoices';
 import { parseDutchAmountToCents, formatCents } from '../../lib/format';
 import { TransactionSummary, TransactionPicker } from './TransactionPicker';
+import { upsertContact } from '../../lib/contacts';
 
 interface InvoiceFormProps {
   direction: InvoiceDirection;
   initial?: Invoice | null;              // null/undefined = create mode; Invoice = edit mode
   transactions: TransactionSummary[];    // for TransactionPicker
+  contacts: string[];                    // for counterparty autocomplete
   onSave: () => void;                    // called after successful save; caller reloads list
   onCancel: () => void;
 }
 
-export function InvoiceForm({ direction, initial, transactions, onSave, onCancel }: InvoiceFormProps) {
+export function InvoiceForm({ direction, initial, transactions, contacts, onSave, onCancel }: InvoiceFormProps) {
   const [factuurnummer, setFactuurnummer] = useState(initial?.factuurnummer ?? '');
   const [date, setDate]                   = useState(initial?.date ?? new Date().toISOString().slice(0, 10));
   const [counterparty, setCounterparty]   = useState(initial?.counterparty ?? '');
@@ -93,6 +95,7 @@ export function InvoiceForm({ direction, initial, transactions, onSave, onCancel
           transaction_id: transactionId,
         });
       }
+      await upsertContact(counterparty);
       onSave();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Opslaan mislukt.');
@@ -138,11 +141,15 @@ export function InvoiceForm({ direction, initial, transactions, onSave, onCancel
           </label>
           <input
             type="text"
+            list="contacts-datalist"
             value={counterparty}
             onChange={e => setCounterparty(e.target.value)}
             placeholder={direction === 'SENT' ? 'Klantnaam' : 'Leveranciersnaam'}
             className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+          <datalist id="contacts-datalist">
+            {contacts.map(name => <option key={name} value={name} />)}
+          </datalist>
         </div>
       </div>
 

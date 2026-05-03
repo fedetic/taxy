@@ -57,7 +57,7 @@ interface ViewRowProps {
 function ViewRow({ account, onEdit, onDelete, onNavigate }: ViewRowProps) {
   return (
     <tr
-      className="hover:bg-gray-50 cursor-pointer"
+      className="hover:bg-gray-50 cursor-pointer group"
       onClick={(e) => {
         if ((e.target as Element).closest('button')) return;
         onNavigate();
@@ -85,7 +85,7 @@ function ViewRow({ account, onEdit, onDelete, onNavigate }: ViewRowProps) {
         )}
       </td>
       <td className="px-4 py-2.5 text-right">
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2 invisible group-hover:visible">
           <button
             onClick={() => onEdit(account.id)}
             className="text-blue-600 hover:text-blue-800 text-xs px-3 py-1.5"
