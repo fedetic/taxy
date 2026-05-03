@@ -66,7 +66,10 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. User can view a Balans (balance sheet) as-of any selected date, correctly separating Activa and Passiva + Eigen Vermogen
   3. User can view a Proefbalans for any selected period, showing debet totals, credit totals, and net balance per account
   4. All three reports correctly scope to the selected fiscal year; switching years immediately updates every report output
-**Plans**: TBD
+**Plans**: 3 plans
+- [ ] 04-P1-PLAN.md — Data layer: `src/lib/reports.ts` with 3 typed SQL query functions (getWvEntries, getBalansEntries, getProefbalansEntries)
+- [ ] 04-P2-PLAN.md — Sub-components (WvReport, BalansReport, ProefbalansReport) + App.tsx route + AppShell.tsx nav item and print:hidden
+- [ ] 04-P3-PLAN.md — RapportenPage orchestrator: tabs, date filters, data fetching, print support
 **UI hint**: yes
 
 ### Phase 5: BTW Engine
@@ -79,7 +82,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. App displays a prefilled on-screen BTW aangifte form matching the official OB-aangifte layout, with all rubriek amounts filled in and ready for manual transfer to Mijn Belastingdienst
   4. App shows a KOR indicator with a running omzet total and displays a warning when the user's omzet approaches or exceeds the €20K threshold
   5. App shows a deadline countdown (days remaining) for the current open BTW period — one month after quarter end
-**Plans**: TBD
+**Plans**: 4 plans
+- [ ] 05-P0-PLAN.md — Wave 0: Vitest installeren, migration 004 (btw_code op inkomstrekeningen), test-stubs (RED)
+- [ ] 05-P1-PLAN.md — Wave 1: `src/lib/btw.ts` — interfaces, pure functies, SQL, DB-functies; tests GREEN
+- [ ] 05-P2-PLAN.md — Wave 2: UI-componenten `PeriodSelector.tsx`, `KorIndicator.tsx`, `AangifteForm.tsx`
+- [ ] 05-P3-PLAN.md — Wave 3: `BtwPage.tsx` orchestrator + route + nav-item wiring
 **UI hint**: yes
 
 ### Phase 6: Import
@@ -91,7 +98,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Import correctly maps historical BTW codes: LAAG_VERK → 6% (pre-2019), LAAG_VERK_9 → 9% (post-2019), HOOG_VERK → 19% (pre-2012), HOOG_VERK_21 → 21%
   3. User sees a preview of all mapped journal entries before committing; cancelling the preview writes nothing to the database
   4. Import detects beginsaldo / Memoriaal opening balance entries and converts them to correctly balanced journal entries (contra-account: Eigen Vermogen)
-**Plans**: TBD
+**Plans**: 4 plans
+- [ ] 06-P0-PLAN.md — Wave 0: npm install papaparse, RED test stubs, manual CSV format validation checkpoint
+- [ ] 06-P1-PLAN.md — Wave 1: `src/lib/import.ts` — interfaces, pure functions (TDD GREEN), importTransactions DB function
+- [ ] 06-P2-PLAN.md — Wave 2: `ImportPreview.tsx` (table + summary bar + inline remapping) + `ImportPage.tsx` (pick→preview→commit orchestrator)
+- [ ] 06-P3-PLAN.md — Wave 3: `/import` route in App.tsx + "Importeer" nav item in AppShell; full build + test suite GREEN
 **UI hint**: yes
 **Research needed**: yes — validate exact e-boekhouden CSV column headers and MutatieSoort values against a real export before implementation
 
@@ -103,8 +114,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 0/TBD | Not started | - |
-| 2. Ledger Core | 0/TBD | Not started | - |
-| 3. UI & Invoice Tracking | 0/TBD | Not started | - |
+| 2. Ledger Core | 4/4 | Complete | 2026-05-02 |
+| 3. UI & Invoice Tracking | 2/3 | In progress | - |
 | 4. Reports | 0/TBD | Not started | - |
 | 5. BTW Engine | 0/TBD | Not started | - |
 | 6. Import | 0/TBD | Not started | - |
