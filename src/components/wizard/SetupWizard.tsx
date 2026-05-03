@@ -66,7 +66,8 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
       await onComplete();
     } catch (err) {
       console.error('Setup failed:', err);
-      form.setError('root', { message: 'Opslaan mislukt. Controleer de console voor details.' });
+      const msg = err instanceof Error ? err.message : String(err);
+      form.setError('root', { message: `Fout: ${msg}` });
     } finally {
       setIsSubmitting(false);
     }
