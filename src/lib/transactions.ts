@@ -132,7 +132,9 @@ export async function createJournalEntry(input: CreateJournalEntryInput): Promis
     await db.execute('COMMIT', []);
     return transactionId;
   } catch (err) {
-    await db.execute('ROLLBACK', []);
+    // ROLLBACK is best-effort: SQLite may have already auto-rolled back on constraint
+    // violations, so swallow rollback errors and rethrow the original cause.
+    try { await db.execute('ROLLBACK', []); } catch { /* ignore */ }
     throw err;
   }
 }
@@ -176,7 +178,7 @@ export async function updateJournalEntry(
 
     await db.execute('COMMIT', []);
   } catch (err) {
-    await db.execute('ROLLBACK', []);
+    try { await db.execute('ROLLBACK', []); } catch { /* ignore */ }
     throw err;
   }
 }
