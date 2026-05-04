@@ -125,37 +125,6 @@ export function parseDutchDate(str: string): string {
 }
 
 /**
- * Map an e-boekhouden BTW code to the Taxy internal btw_code.
- * Applies historical date-based remapping (D-06).
- *
- * @param code  - e-boekhouden BTW code string, or null
- * @param _date - ISO-8601 date string (reserved for future use — all historical
- *                variants already map 1:1 to their modern Taxy equivalent)
- * @returns     - Taxy btw_code string (always one of the valid CHECK values)
- */
-export function mapBtwCode(code: string | null, _date: string): string {
-  if (code === null || code === 'GEEN' || code === '') return 'GEEN'
-
-  switch (code) {
-    case 'LAAG_VERK':
-    case 'LAAG_VERK_9':
-      return 'LAAG_VERK_9'
-    case 'HOOG_VERK':
-    case 'HOOG_VERK_21':
-      return 'HOOG_VERK_21'
-    case 'LAAG_INK':
-    case 'LAAG_INK_9':
-      return 'LAAG_INK_9'
-    case 'HOOG_INK':
-    case 'HOOG_INK_21':
-      return 'HOOG_INK_21'
-    default:
-      // VERL_VERK, AFW, BU_EU_VERK, and any other unrecognized codes → GEEN
-      return 'GEEN'
-  }
-}
-
-/**
  * Detect whether a row is an opening balance entry (beginsaldo).
  * Detection: Soort === 'Memoriaal' AND Boekstuk or Factuur contains
  * 'beginsaldo' or 'openingsbalans' (case-insensitive).
@@ -395,11 +364,12 @@ export async function importTransactions(
       )
       const reference = String(refRows[0]?.next_ref ?? 1)
 
-      // INSERT transaction header
+      // INSERT transaction header — source_ref stores the original e-boekhouden Nr
+      // for duplicate detection on re-import (IMP-01).
       await db.execute(
-        `INSERT INTO transactions (date, description, reference, fiscal_year_id, is_deleted)
-         VALUES ($1, $2, $3, $4, 0)`,
-        [entry.date, entry.description, reference, entry.fiscal_year_id]
+        `INSERT INTO transactions (date, description, reference, fiscal_year_id, is_deleted, source_ref)
+         VALUES ($1, $2, $3, $4, 0, $5)`,
+        [entry.date, entry.description, reference, entry.fiscal_year_id, entry.reference]
       )
 
       const txRows = await db.select<{ id: number }[]>(

@@ -69,12 +69,13 @@ export function ImportPage() {
       const csvText = await readTextFile(path)
       const accountMap = new Map(accounts.map(a => [a.code, a]))
 
-      // Pre-fetch existing transaction keys for duplicate detection (D-03)
+      // Pre-fetch existing import keys for duplicate detection (D-03, IMP-01).
+      // source_ref stores the original e-boekhouden Nr; only set for imported rows.
       const db = await getDb()
-      const existing = await db.select<{ date: string; reference: string }[]>(
-        'SELECT date, reference FROM transactions WHERE is_deleted = 0'
+      const existing = await db.select<{ date: string; source_ref: string }[]>(
+        'SELECT date, source_ref FROM transactions WHERE source_ref IS NOT NULL AND is_deleted = 0'
       )
-      const existingKeys = new Set(existing.map(r => `${r.date}|${r.reference}`))
+      const existingKeys = new Set(existing.map(r => `${r.date}|${r.source_ref}`))
 
       const result = parseEBoekhoudenCsv(csvText, accountMap, existingKeys, fiscalYears)
       setParseResult(result)

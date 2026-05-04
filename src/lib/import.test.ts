@@ -3,7 +3,7 @@
 // NOTE: src/lib/import.ts is created in Wave 1. These stubs are RED until then.
 import { describe, it, expect } from 'vitest'
 
-import { parseDutchDate, mapBtwCode, isOpeningBalance } from './import'
+import { parseDutchDate, isOpeningBalance } from './import'
 
 // ─── parseDutchDate ───────────────────────────────────────────────────────────
 describe('parseDutchDate', () => {
@@ -15,37 +15,6 @@ describe('parseDutchDate', () => {
   })
   it('throws on invalid format', () => {
     expect(() => parseDutchDate('not-a-date')).toThrow()
-  })
-})
-
-// ─── mapBtwCode ───────────────────────────────────────────────────────────────
-describe('mapBtwCode', () => {
-  it('LAAG_VERK before 2019 → LAAG_VERK_9', () => {
-    expect(mapBtwCode('LAAG_VERK', '2018-12-31')).toBe('LAAG_VERK_9')
-  })
-  it('LAAG_VERK_9 passes through', () => {
-    expect(mapBtwCode('LAAG_VERK_9', '2020-01-01')).toBe('LAAG_VERK_9')
-  })
-  it('HOOG_VERK before 2012-10-01 → HOOG_VERK_21', () => {
-    expect(mapBtwCode('HOOG_VERK', '2012-09-30')).toBe('HOOG_VERK_21')
-  })
-  it('HOOG_VERK_21 passes through', () => {
-    expect(mapBtwCode('HOOG_VERK_21', '2023-01-01')).toBe('HOOG_VERK_21')
-  })
-  it('LAAG_INK before 2019 → LAAG_INK_9', () => {
-    expect(mapBtwCode('LAAG_INK', '2018-01-01')).toBe('LAAG_INK_9')
-  })
-  it('HOOG_INK before 2012 → HOOG_INK_21', () => {
-    expect(mapBtwCode('HOOG_INK', '2011-01-01')).toBe('HOOG_INK_21')
-  })
-  it('GEEN → GEEN', () => {
-    expect(mapBtwCode('GEEN', '2023-01-01')).toBe('GEEN')
-  })
-  it('null → GEEN', () => {
-    expect(mapBtwCode(null, '2023-01-01')).toBe('GEEN')
-  })
-  it('unknown code → GEEN', () => {
-    expect(mapBtwCode('VERL_VERK', '2023-01-01')).toBe('GEEN')
   })
 })
 
