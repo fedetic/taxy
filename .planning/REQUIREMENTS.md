@@ -58,16 +58,16 @@ Extend Taxy with bank balance reconciliation, cross-platform Windows packaging, 
 
 | REQ-ID | Phase | Status |
 |--------|-------|--------|
-| WIN-01 | Phase 7: Windows CI | — |
-| WIN-02 | Phase 7: Windows CI | — |
-| RECON-01 | Phase 8: Bank Reconciliation | — |
-| RECON-02 | Phase 8: Bank Reconciliation | — |
-| BTW-06 | Phase 9: BTW Validation | — |
-| BTW-07 | Phase 9: BTW Validation | — |
-| BTW-08 | Phase 9: BTW Validation | — |
-| DIG-00 | Phase 10: Digipoort Spike | — |
-| DIG-01 | Phase 11: Digipoort Implementation | — |
-| DIG-02 | Phase 11: Digipoort Implementation | — |
+| WIN-01 | Phase 7: Windows CI & Distribution | Pending |
+| WIN-02 | Phase 7: Windows CI & Distribution | Pending |
+| RECON-01 | Phase 8: Bank Balance Reconciliation | Pending |
+| RECON-02 | Phase 8: Bank Balance Reconciliation | Pending |
+| BTW-06 | Phase 9: BTW Aangifte Validation | Pending |
+| BTW-07 | Phase 9: BTW Aangifte Validation | Pending |
+| BTW-08 | Phase 9: BTW Aangifte Validation | Pending |
+| DIG-00 | Phase 10: Digipoort Spike | Pending |
+| DIG-01 | Phase 11: Digipoort Submission | Pending (conditional on Phase 10 GO) |
+| DIG-02 | Phase 11: Digipoort Submission | Pending (conditional on Phase 10 GO) |
 
 ---
 

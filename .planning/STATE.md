@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-05-10)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 7 — Windows CI & Distribution
 Plan: —
-Status: Defining requirements
-Last activity: 2026-05-10 — Milestone v2.0 started
+Status: Ready to plan
+Last activity: 2026-05-10 — v2.0 roadmap created (5 phases, 10 requirements mapped)
 
 ## Milestone History
 
@@ -50,4 +50,4 @@ Last activity: 2026-05-10 — Milestone v2.0 started
 
 Last session: 2026-05-10
 Stopped at: Milestone v2.0 started — defining requirements
-Resume: Run `/gsd-new-milestone` or proceed with `/gsd-plan-phase 7`
+Resume: Run `/gsd-plan-phase 7` to begin Windows CI & Distribution
