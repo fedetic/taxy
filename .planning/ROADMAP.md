@@ -41,7 +41,9 @@ Full archive: [.planning/milestones/v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md)
   2. The GitHub Actions release workflow builds macOS and Windows in a single matrix run and uploads both artifacts automatically
   3. The Windows build compiles clean with no SQLite linker errors (`libsqlite3-sys` bundled feature resolves the static-link blocker)
   4. Installing the `.exe` on a fresh Windows 10 machine launches Taxy with no manual dependency setup (no Visual C++ redistributable prompt, no SQLite DLL missing)
-**Plans**: TBD
+**Plans**: 2 plans
+- [ ] 07-01-PLAN.md — Create release.yml workflow (macOS + Windows matrix, tag-triggered, NSIS .exe)
+- [ ] 07-02-PLAN.md — Create check.yml PR workflow (Windows compile gate)
 
 ### Phase 8: Bank Balance Reconciliation
 **Goal**: User can verify their book balance against their actual bank statement for account 1010 (betaalrekening)  
@@ -120,7 +122,7 @@ Full archive: [.planning/milestones/v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md)
 | 4. Reports | v1.0 | 3/3 | ✅ Complete | 2026-05-03 |
 | 5. BTW Engine | v1.0 | 4/4 | ✅ Complete | 2026-05-03 |
 | 6. Import | v1.0 | 4/4 | ✅ Complete | 2026-05-04 |
-| 7. Windows CI & Distribution | v2.0 | 0/? | Not started | — |
+| 7. Windows CI & Distribution | v2.0 | 0/2 | Ready | — |
 | 8. Bank Balance Reconciliation | v2.0 | 0/? | Not started | — |
 | 9. BTW Aangifte Validation | v2.0 | 0/? | Not started | — |
 | 10. Digipoort Spike | v2.0 | 0/? | Not started | — |
