@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Verification, Windows & Digipoort
-status: PR open — merge when CI passes, then run human end-to-end test
-stopped_at: Phase 08 planned — ready for execute-phase
-last_updated: "2026-05-11T10:30:00.000Z"
-last_activity: "2026-05-11 -- Phase 08 plan verified (0 blockers), ready for execution"
+status: executing
+stopped_at: Phase 08 context gathered
+last_updated: "2026-05-11T09:39:36.074Z"
+last_activity: 2026-05-11 -- Phase 08 execution started
 progress:
   total_phases: 5
-  completed_phases: 1
-  total_plans: 3
-  completed_plans: 2
-  percent: 40
+  completed_phases: 0
+  total_plans: 1
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-10)
 
 **Core value:** Generate a correct quarterly BTW aangifte from a clean, double-entry grootboek — for free, locally, forever.
-**Current focus:** Phase 07 — Windows CI & Distribution
+**Current focus:** Phase 08 — bank-balance-reconciliation
 
 ## Current Position
 
-Phase: 07 (Windows CI & Distribution) — SHIPPED (PR #1)
-Plan: 2 of 2 (all plans executed)
-Status: PR open — merge when CI passes, then run human end-to-end test
-Last activity: 2026-05-11 -- Phase 07 shipped — PR #1
+Phase: 08 (bank-balance-reconciliation) — EXECUTING
+Plan: 1 of 1
+Status: Executing Phase 08
+Last activity: 2026-05-11 -- Phase 08 execution started
 
 ## Milestone History
 
