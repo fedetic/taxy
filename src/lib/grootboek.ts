@@ -43,3 +43,26 @@ export async function getGrootboekEntries(
     [accountId, from, to],
   );
 }
+
+/**
+ * Return the all-time cumulative book balance (in eurocents) for account 1010
+ * (Betaalrekening), from first transaction to today. Returns null when no
+ * splits exist yet.
+ *
+ * ⚠️ Joins through accounts table and filters by a.code = '1010',
+ * NOT s.account_id = 1010. Account rowid ≠ account code.
+ */
+export async function getAccount1010Balance(): Promise<number | null> {
+  const db = await getDb();
+  const rows = await db.select<{ balance_cents: number | null }[]>(
+    `SELECT SUM(s.amount_cents) AS balance_cents
+     FROM splits s
+     JOIN transactions t ON s.transaction_id = t.id
+     JOIN accounts     a ON s.account_id     = a.id
+     WHERE a.code = '1010'
+       AND t.is_deleted = 0`,
+    [],
+  );
+  return rows[0]?.balance_cents ?? null;
+}
+
