@@ -11,11 +11,16 @@ import { openPath } from '@tauri-apps/plugin-opener';
 import { Invoice, InvoiceDirection, createInvoice, updateInvoice } from '../../lib/invoices';
 import { parseDutchAmountToCents, formatCents } from '../../lib/format';
 import { upsertContact } from '../../lib/contacts';
+import { type Account } from '../../lib/accounts';
+import { createJournalEntry, type SplitInput } from '../../lib/transactions';
+import { AccountPicker } from '../accounts/AccountPicker';
 
 interface InvoiceFormProps {
   direction: InvoiceDirection;
   initial?: Invoice | null;
   contacts: string[];
+  accounts: Account[];
+  fiscalYearId: number;
   onSave: () => void;
   onCancel: () => void;
 }
@@ -26,7 +31,7 @@ function errString(e: unknown): string {
   return JSON.stringify(e);
 }
 
-export function InvoiceForm({ direction, initial, contacts, onSave, onCancel }: InvoiceFormProps) {
+export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYearId, onSave, onCancel }: InvoiceFormProps) {
   const [factuurnummer, setFactuurnummer] = useState(initial?.factuurnummer ?? '');
   const [date, setDate]                   = useState(initial?.date ?? new Date().toISOString().slice(0, 10));
   const [counterparty, setCounterparty]   = useState(initial?.counterparty ?? '');
@@ -36,8 +41,18 @@ export function InvoiceForm({ direction, initial, contacts, onSave, onCancel }: 
   const [btwRatePct, setBtwRatePct]       = useState<0 | 9 | 21>(initial?.btw_rate_pct ?? 21);
   const [btwCents, setBtwCents]           = useState<number>(initial?.btw_amount_cents ?? 0);
   const [attachmentPath, setAttachmentPath] = useState<string | null>(initial?.attachment_path ?? null);
+  const [grootboekId, setGrootboekId]     = useState<number | null>(null);
   const [saving, setSaving]               = useState(false);
   const [error, setError]                 = useState<string | null>(null);
+
+  // Auto-fill grootboekrekening for new invoices based on direction + BTW rate
+  useEffect(() => {
+    if (initial) return; // don't override on edit
+    const code = direction === 'SENT'
+      ? (btwRatePct === 21 ? '5000' : btwRatePct === 9 ? '5010' : '5020')
+      : null; // RECEIVED: user must choose expense account
+    setGrootboekId(code ? (accounts.find(a => a.code === code)?.id ?? null) : null);
+  }, [direction, btwRatePct, accounts, initial]);
 
   // BTW auto-calc
   useEffect(() => {
@@ -103,13 +118,50 @@ export function InvoiceForm({ direction, initial, contacts, onSave, onCancel }: 
           // Note: transaction_id intentionally NOT included here — preserve existing link
         });
       } else {
-        await createInvoice({
+        const invoiceId = await createInvoice({
           direction, factuurnummer, date, counterparty,
           excl_amount_cents: exclCents,
           btw_amount_cents: btwCents,
           btw_rate_pct: btwRatePct,
           attachment_path: attachmentPath,
         });
+
+        // Auto-create accounting journal entry to capture revenue/expense + BTW
+        if (grootboekId) {
+          const btwCode = direction === 'SENT'
+            ? (btwRatePct === 21 ? 'HOOG_VERK_21' : btwRatePct === 9 ? 'LAAG_VERK_9' : null)
+            : (btwRatePct === 21 ? 'HOOG_INK_21'  : btwRatePct === 9 ? 'LAAG_INK_9'  : null);
+          const btwCounterCode = direction === 'SENT'
+            ? (btwRatePct === 21 ? '1520' : '1525')
+            : (btwRatePct === 21 ? '1510' : '1515');
+          const debtorCode = direction === 'SENT' ? '1100' : '3000';
+
+          const debtorAcct  = accounts.find(a => a.code === debtorCode);
+          const btwAcct     = btwCents > 0 ? accounts.find(a => a.code === btwCounterCode) : null;
+
+          if (debtorAcct) {
+            const totalCents = exclCents + btwCents;
+            const splits: SplitInput[] = direction === 'SENT'
+              ? [
+                  { account_id: debtorAcct.id,  amount_cents: totalCents },   // 1100 Debiteuren DR
+                  { account_id: grootboekId,     amount_cents: -exclCents },   // Revenue CR
+                  ...(btwAcct ? [{ account_id: btwAcct.id, amount_cents: -btwCents, btw_code: btwCode }] : []),
+                ]
+              : [
+                  { account_id: grootboekId,    amount_cents: exclCents,   btw_code: btwCode },  // Expense DR
+                  ...(btwAcct ? [{ account_id: btwAcct.id, amount_cents: btwCents, btw_code: btwCode }] : []),  // BTW vordering DR
+                  { account_id: debtorAcct.id,  amount_cents: -totalCents },  // 3000 Crediteuren CR
+                ];
+
+            const txId = await createJournalEntry({
+              date,
+              description: `Factuur ${factuurnummer} — ${counterparty}`,
+              fiscal_year_id: fiscalYearId,
+              splits,
+            });
+            await updateInvoice(invoiceId, { transaction_id: txId });
+          }
+        }
       }
       // Non-fatal: contacts table might not exist yet on first run
       try { await upsertContact(counterparty); } catch { /* ignore */ }
@@ -187,6 +239,26 @@ export function InvoiceForm({ direction, initial, contacts, onSave, onCancel }: 
           </div>
         </div>
       </div>
+
+      {/* Row 2b: Grootboekrekening (new invoices only — drives auto-journal entry) */}
+      {!initial && (
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1">
+            {direction === 'SENT' ? 'Omzetrekening' : 'Kostenrekening'}{' '}
+            <span className="text-gray-400 font-normal">(voor BTW-aangifte)</span>
+          </label>
+          <AccountPicker
+            accounts={accounts.filter(a => a.is_active === 1 && (
+              direction === 'SENT'
+                ? a.type === 'INCOME'
+                : a.type === 'EXPENSE'
+            ))}
+            value={grootboekId}
+            onChange={setGrootboekId}
+            placeholder={direction === 'SENT' ? 'Kies omzetrekening…' : 'Kies kostenrekening…'}
+          />
+        </div>
+      )}
 
       {/* Row 3: Bijlage */}
       <div>
