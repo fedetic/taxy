@@ -159,7 +159,10 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
               fiscal_year_id: fiscalYearId,
               splits,
             });
-            await updateInvoice(invoiceId, { transaction_id: txId });
+            // Do NOT link txId to transaction_id — that field is reserved for the
+            // payment transaction (booked via Mutaties → Factuurbetaling).
+            // The journal entry above captures revenue/expense + BTW for the aangifte.
+            void txId;
           }
         }
       }
