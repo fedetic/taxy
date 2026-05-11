@@ -94,10 +94,46 @@ describe('getBtwDeadline', () => {
     expect(d.getDate()).toBe(30)
   })
 
-  it('Q4 deadline = 31 januari volgend jaar', () => {
+  it('Q4 deadline = 31 januari volgend jaar (weekdag blijft ongewijzigd)', () => {
+    const d = getBtwDeadline(2024, 4) // Jan 31, 2025 = Friday → no shift
+    expect(d.getFullYear()).toBe(2025)
+    expect(d.getMonth()).toBe(0) // januari = 0
+    expect(d.getDate()).toBe(31)
+  })
+
+  // Weekend shift tests (D-01 Phase 9)
+  it('Q4 2025: jan 31 2026 = zaterdag → verschuift naar maandag 2 feb 2026', () => {
     const d = getBtwDeadline(2025, 4)
     expect(d.getFullYear()).toBe(2026)
-    expect(d.getMonth()).toBe(0) // januari = 0
+    expect(d.getMonth()).toBe(1)   // februari
+    expect(d.getDate()).toBe(2)
+  })
+
+  it('Q1 2023: apr 30 2023 = zondag → verschuift naar maandag 1 mei 2023', () => {
+    const d = getBtwDeadline(2023, 1)
+    expect(d.getFullYear()).toBe(2023)
+    expect(d.getMonth()).toBe(4)   // mei
+    expect(d.getDate()).toBe(1)
+  })
+
+  it('Q2 2022: jul 31 2022 = zondag → verschuift naar maandag 1 aug 2022', () => {
+    const d = getBtwDeadline(2022, 2)
+    expect(d.getFullYear()).toBe(2022)
+    expect(d.getMonth()).toBe(7)   // augustus
+    expect(d.getDate()).toBe(1)
+  })
+
+  it('Q3 2021: okt 31 2021 = zondag → verschuift naar maandag 1 nov 2021', () => {
+    const d = getBtwDeadline(2021, 3)
+    expect(d.getFullYear()).toBe(2021)
+    expect(d.getMonth()).toBe(10)  // november
+    expect(d.getDate()).toBe(1)
+  })
+
+  it('weekdag deadline: geen verschuiving (Q2 2025 = jul 31 = donderdag)', () => {
+    const d = getBtwDeadline(2025, 2)
+    expect(d.getFullYear()).toBe(2025)
+    expect(d.getMonth()).toBe(6)   // juli
     expect(d.getDate()).toBe(31)
   })
 })

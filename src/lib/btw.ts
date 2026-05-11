@@ -112,7 +112,10 @@ export function getBtwDeadline(year: number, quarter: 1 | 2 | 3 | 4): Date {
   // Q4 deadline valt in het volgende kalenderjaar
   const deadlineYear = quarter === 4 ? year + 1 : year
   // new Date(year, nextMonth, 0) = laatste dag van (nextMonth - 1) in 0-index = deadlinemaand
-  return new Date(deadlineYear, nextMonth, 0)
+  const d = new Date(deadlineYear, nextMonth, 0)
+  // D-01 Phase 9: weekend shift — zaterdag (6) of zondag (0) → verschuift naar maandag
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1)
+  return d
 }
 
 /**
