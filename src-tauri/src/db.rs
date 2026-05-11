@@ -48,5 +48,11 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/007_add_source_ref.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 8,
+            description: "invoice_grootboekrekening",
+            sql: include_str!("../migrations/008_invoice_grootboekrekening.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
