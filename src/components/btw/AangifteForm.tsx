@@ -9,22 +9,27 @@ interface AangifteFormProps {
   rubrieken: BtwRubrieken
   status: 'draft' | 'final' | 'submitted'
   onLock: () => Promise<void>
+  onUnlock: () => Promise<void>
   onSubmit: () => Promise<void>
 }
 
-export function AangifteForm({ rubrieken, status, onLock, onSubmit }: AangifteFormProps) {
+export function AangifteForm({ rubrieken, status, onLock, onUnlock, onSubmit }: AangifteFormProps) {
   const [busy, setBusy] = useState(false)
 
   async function handleLock() {
     if (busy) return
-    if (!window.confirm('Weet je zeker dat je de aangifte wilt vergrendelen?')) return
     setBusy(true)
     try { await onLock() } finally { setBusy(false) }
   }
 
+  async function handleUnlock() {
+    if (busy) return
+    setBusy(true)
+    try { await onUnlock() } finally { setBusy(false) }
+  }
+
   async function handleSubmit() {
     if (busy) return
-    if (!window.confirm('Weet je zeker dat je de aangifte wilt markeren als ingediend?')) return
     setBusy(true)
     try { await onSubmit() } finally { setBusy(false) }
   }
@@ -158,13 +163,22 @@ export function AangifteForm({ rubrieken, status, onLock, onSubmit }: AangifteFo
           </button>
         )}
         {status === 'final' && (
-          <button
-            onClick={handleSubmit}
-            disabled={busy}
-            className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
-          >
-            Markeer als Ingediend
-          </button>
+          <>
+            <button
+              onClick={handleUnlock}
+              disabled={busy}
+              className="px-4 py-2 text-sm font-medium border border-gray-300 text-gray-700 rounded hover:bg-gray-50 disabled:opacity-50"
+            >
+              Ontgrendelen
+            </button>
+            <button
+              onClick={handleSubmit}
+              disabled={busy}
+              className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+            >
+              Markeer als Ingediend
+            </button>
+          </>
         )}
         {status === 'submitted' && (
           <span className="text-sm text-gray-500 italic">

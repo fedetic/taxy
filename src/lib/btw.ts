@@ -356,6 +356,24 @@ export async function lockBtwPeriod(year: number, quarter: 1 | 2 | 3 | 4): Promi
 }
 
 /**
+ * Zet een vergrendeld kwartaal terug naar concept (draft).
+ * Wist de bevroren rubrieken zodat ze opnieuw live worden berekend.
+ * Werkt alleen als status = 'final' (niet voor 'submitted' — al ingediend bij BD).
+ */
+export async function unlockBtwPeriod(year: number, quarter: 1 | 2 | 3 | 4): Promise<void> {
+  const db = await getDb()
+  await db.execute(
+    `UPDATE btw_periods
+     SET status='draft',
+         r1a_omzet=NULL, r1a_btw=NULL, r1b_omzet=NULL, r1b_btw=NULL, r1e_omzet=NULL,
+         r5b_voorbelasting=NULL, r5a_subtotaal=NULL, r5c_subtotaal=NULL,
+         locked_at=NULL
+     WHERE year=$1 AND quarter=$2 AND status='final'`,
+    [year, quarter],
+  )
+}
+
+/**
  * Markeert een vergrendeld kwartaal als ingediend bij de Belastingdienst.
  * Werkt alleen als status = 'final'. Na indienen is status = 'submitted'.
  */
