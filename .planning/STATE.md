@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Verification, Windows & Digipoort
 status: executing
-stopped_at: Phase 07 execution complete — pending gsd-verifier
-last_updated: "2026-05-11T09:30:00.000Z"
-last_activity: 2026-05-11 -- Phase 07 both plans executed (release.yml + check.yml)
+stopped_at: Phase 07 shipped — PR #1 open
+last_updated: "2026-05-11T09:45:00.000Z"
+last_activity: 2026-05-11 -- Phase 07 shipped — PR #1
 progress:
   total_phases: 5
   completed_phases: 0
@@ -25,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-05-10)
 
 ## Current Position
 
-Phase: 07 (Windows CI & Distribution) — PENDING VERIFICATION
+Phase: 07 (Windows CI & Distribution) — SHIPPED (PR #1)
 Plan: 2 of 2 (all plans executed)
-Status: Execution complete; gsd-verifier not yet run
-Last activity: 2026-05-11 -- Phase 07 both plans executed (release.yml + check.yml)
+Status: PR open — merge when CI passes, then run human end-to-end test
+Last activity: 2026-05-11 -- Phase 07 shipped — PR #1
 
 ## Milestone History
 
@@ -66,4 +66,4 @@ Last activity: 2026-05-11 -- Phase 07 both plans executed (release.yml + check.y
 
 Last session: 2026-05-10
 Stopped at: Milestone v2.0 started — defining requirements
-Resume: Run `/gsd-verify-work 7` to validate phase goal achievement
+Resume: Merge PR #1 after review, then push v0.1.0 tag to validate end-to-end CI build
