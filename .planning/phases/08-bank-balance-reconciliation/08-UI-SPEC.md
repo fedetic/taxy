@@ -1,7 +1,8 @@
 ---
 phase: 8
 slug: bank-balance-reconciliation
-status: draft
+status: approved
+reviewed_at: 2026-05-11
 shadcn_initialized: false
 preset: none
 created: 2026-05-11
@@ -34,8 +35,8 @@ Declared values matching the existing app (all multiples of 4):
 | Token | Tailwind class | px value | Usage in this phase |
 |-------|---------------|----------|---------------------|
 | xs | `gap-1` / `p-1` | 4px | Icon gaps (none in this view), fine-grain row spacing |
-| sm | `px-2 py-1.5` | 8px / 6px | Input internal padding (follows `JournalEntryForm` pattern) |
-| md | `px-3 py-1.5` | 12px / 6px | Input padding (exact match: `px-3 py-1.5` in form inputs) |
+| sm | `px-2 py-2` | 8px / 8px | Input internal padding (follows `JournalEntryForm` pattern) |
+| md | `px-3 py-2` | 12px / 8px | Input padding |
 | lg | `p-6` / `mb-6` | 24px | Page container padding, h1 bottom margin |
 | xl | `space-y-4` | 16px | Card body vertical rhythm between rows |
 | 2xl | `max-w-5xl mx-auto` | — | Page width constraint (matches `BtwPage`) |
@@ -44,6 +45,7 @@ Exceptions:
 - Card internal padding: `p-6` (24px) — same as `BtwPage` form container
 - Row divider: `border-t border-gray-100` with `py-4` above/below for visual breathing room
 - Difference row: no extra margin; lives in the same `space-y-4` rhythm as other rows
+- `px-3` (12px) — input horizontal padding; matches `JournalEntryForm` baseline (`px-3 py-1.5`); accepted as a Tailwind half-step between the 8px and 16px standard tokens, preserving visual consistency with existing form inputs
 
 ---
 
@@ -53,7 +55,7 @@ Sourced from `BtwPage.tsx`, `AangifteForm.tsx`, and `GrootboekPage.tsx`:
 
 | Role | Tailwind classes | Effective size | Weight | Line Height |
 |------|-----------------|---------------|--------|-------------|
-| Page heading (h1) | `text-xl font-bold text-gray-900` | 20px | 700 | 1.75 (Tailwind default for xl) |
+| Page heading (h1) | `text-xl font-semibold text-gray-900` | 20px | 600 | 1.75 (Tailwind default for xl) |
 | Card sub-label (account) | `text-sm font-semibold text-gray-700` | 14px | 600 | 1.25 |
 | Body / row labels | `text-sm text-gray-600` | 14px | 400 | 1.5 |
 | Monetary values | `text-sm font-semibold text-gray-900` | 14px | 600 | 1.5 |
@@ -61,7 +63,7 @@ Sourced from `BtwPage.tsx`, `AangifteForm.tsx`, and `GrootboekPage.tsx`:
 | Loading / meta text | `text-sm text-gray-400` | 14px | 400 | 1.5 |
 | Error text | `text-sm text-red-600` | 14px | 400 | 1.5 |
 
-> Only 2 font weights used: 400 (regular) and 600 (semibold). No 700-weight body elements — h1 is the sole bold element, matching the existing pages.
+> Only 2 font weights used: 400 (regular) and 600 (semibold).
 
 ---
 
@@ -129,7 +131,7 @@ No sub-components needed — the view is a single summary card (D-02).
 
 ```
 <div className="max-w-5xl mx-auto p-6">
-  <h1 className="text-xl font-bold text-gray-900 mb-6">Afstemming</h1>
+  <h1 className="text-xl font-semibold text-gray-900 mb-6">Afstemming</h1>
 
   {loading && <p className="text-gray-400 text-sm mb-4">Berekenen…</p>}
   {error   && <p className="text-red-600 text-sm mb-4">{error}</p>}
@@ -168,7 +170,7 @@ No sub-components needed — the view is a single summary card (D-02).
       placeholder="0,00"
       value={bankInput}
       onChange={e => setBankInput(e.target.value)}
-      className="w-40 border border-gray-300 rounded px-3 py-1.5 text-sm text-right font-mono
+      className="w-40 border border-gray-300 rounded px-3 py-2 text-sm text-right font-mono
                  focus:outline-none focus:ring-2 focus:ring-blue-500"
     />
   </div>
@@ -236,6 +238,8 @@ New entry in `AppShell.tsx` `navItems` array (after "BTW Aangifte", before "Inst
 
 Active state: `bg-blue-600 text-white` (existing `NavLink` logic — no change needed).
 
+> **Visual focal point:** The Verschil row is the primary visual anchor — it is the highest-information element and the only non-neutral color (green/amber) in the card. The eye is drawn there after reading the h1 and the book balance.
+
 New route in `App.tsx`:
 
 ```tsx
@@ -257,11 +261,11 @@ New route in `App.tsx`:
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
 
-**Approval:** pending
+**Approval:** APPROVED 2026-05-11
