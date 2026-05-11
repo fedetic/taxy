@@ -154,6 +154,7 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
           btw_amount_cents: btwCentsCalc,
           btw_rate_pct: btwRatePct,
           attachment_path: attachmentPath,
+          grootboekrekening_id: grootboekId,
         });
 
         // Auto-create accounting journal entry to capture revenue/expense + BTW
@@ -275,7 +276,7 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
       </div>
 
       {/* Row 2b: Grootboekrekening (new invoices only — drives auto-journal entry) */}
-      {!initial && (
+      {!initial ? (
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1">
             {direction === 'SENT' ? 'Omzetrekening' : 'Kostenrekening'}{' '}
@@ -293,7 +294,20 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
             placeholder={direction === 'SENT' ? 'Kies omzetrekening…' : 'Kies kostenrekening…'}
           />
         </div>
-      )}
+      ) : initial.grootboekrekening_id != null ? (
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1">
+            {direction === 'SENT' ? 'Omzetrekening' : 'Kostenrekening'}{' '}
+            <span className="text-gray-400 font-normal">(voor BTW-aangifte — vastgelegd)</span>
+          </label>
+          <div className="px-3 py-1.5 text-sm border border-gray-200 rounded bg-gray-100 text-gray-400 cursor-not-allowed">
+            {(() => {
+              const acct = accounts.find(a => a.id === initial.grootboekrekening_id);
+              return acct ? `${acct.code} — ${acct.name}` : `Rekening #${initial.grootboekrekening_id}`;
+            })()}
+          </div>
+        </div>
+      ) : null}
 
       {/* Row 3: Bijlage */}
       <div>
