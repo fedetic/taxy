@@ -118,7 +118,7 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
           // Note: transaction_id intentionally NOT included here — preserve existing link
         });
       } else {
-        const _invoiceId = await createInvoice({
+        await createInvoice({
           direction, factuurnummer, date, counterparty,
           excl_amount_cents: exclCents,
           btw_amount_cents: btwCents,
