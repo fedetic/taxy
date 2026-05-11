@@ -110,6 +110,10 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
       setError(errString(e));
       return;
     }
+    // Recompute BTW inline — never rely on btwCents state (async, may lag)
+    const btwCentsCalc = btwRatePct > 0
+      ? Math.round(exclCents * btwRatePct / 100)
+      : 0;
 
     setSaving(true);
     setError(null);
@@ -118,7 +122,7 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
         await updateInvoice(initial.id, {
           factuurnummer, date, counterparty,
           excl_amount_cents: exclCents,
-          btw_amount_cents: btwCents,
+          btw_amount_cents: btwCentsCalc,
           btw_rate_pct: btwRatePct,
           attachment_path: attachmentPath,
           // Note: transaction_id intentionally NOT included here — preserve existing link
@@ -127,7 +131,7 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
         await createInvoice({
           direction, factuurnummer, date, counterparty,
           excl_amount_cents: exclCents,
-          btw_amount_cents: btwCents,
+          btw_amount_cents: btwCentsCalc,
           btw_rate_pct: btwRatePct,
           attachment_path: attachmentPath,
         });
@@ -142,34 +146,35 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
             : (btwRatePct === 21 ? '1510' : '1515');
           const debtorCode = direction === 'SENT' ? '1100' : '3000';
 
-          const debtorAcct  = accounts.find(a => a.code === debtorCode);
-          const btwAcct     = btwCents > 0 ? accounts.find(a => a.code === btwCounterCode) : null;
+          const debtorAcct = accounts.find(a => a.code === debtorCode);
+          if (!debtorAcct) throw new Error(`Grootboekrekening ${debtorCode} niet gevonden. Herstart de app en probeer opnieuw.`);
 
-          if (debtorAcct) {
-            const totalCents = exclCents + btwCents;
-            const splits: SplitInput[] = direction === 'SENT'
-              ? [
-                  { account_id: debtorAcct.id,  amount_cents: totalCents },   // 1100 Debiteuren DR
-                  { account_id: grootboekId,     amount_cents: -exclCents },   // Revenue CR
-                  ...(btwAcct ? [{ account_id: btwAcct.id, amount_cents: -btwCents, btw_code: btwCode }] : []),
-                ]
-              : [
-                  { account_id: grootboekId,    amount_cents: exclCents,   btw_code: btwCode },  // Expense DR
-                  ...(btwAcct ? [{ account_id: btwAcct.id, amount_cents: btwCents, btw_code: btwCode }] : []),  // BTW vordering DR
-                  { account_id: debtorAcct.id,  amount_cents: -totalCents },  // 3000 Crediteuren CR
-                ];
+          const btwAcct = btwCentsCalc > 0 ? accounts.find(a => a.code === btwCounterCode) : null;
+          if (btwCentsCalc > 0 && !btwAcct) throw new Error(`BTW-rekening ${btwCounterCode} niet gevonden. Herstart de app en probeer opnieuw.`);
 
-            const txId = await createJournalEntry({
-              date,
-              description: `Factuur ${factuurnummer} — ${counterparty}`,
-              fiscal_year_id: fiscalYearId,
-              splits,
-            });
-            // Do NOT link txId to transaction_id — that field is reserved for the
-            // payment transaction (booked via Mutaties → Factuurbetaling).
-            // The journal entry above captures revenue/expense + BTW for the aangifte.
-            void txId;
-          }
+          const totalCents = exclCents + btwCentsCalc;
+          const splits: SplitInput[] = direction === 'SENT'
+            ? [
+                { account_id: debtorAcct.id,  amount_cents: totalCents },                                          // 1100 Debiteuren DR
+                { account_id: grootboekId,     amount_cents: -exclCents },                                          // Revenue CR
+                ...(btwAcct ? [{ account_id: btwAcct.id, amount_cents: -btwCentsCalc, btw_code: btwCode }] : []),  // 1520 BTW schuld CR
+              ]
+            : [
+                { account_id: grootboekId,    amount_cents: exclCents,      btw_code: btwCode },                    // Expense DR
+                ...(btwAcct ? [{ account_id: btwAcct.id, amount_cents: btwCentsCalc, btw_code: btwCode }] : []),   // 1510 BTW vordering DR
+                { account_id: debtorAcct.id,  amount_cents: -totalCents },                                          // 3000 Crediteuren CR
+              ];
+
+          const txId = await createJournalEntry({
+            date,
+            description: `Factuur ${factuurnummer} — ${counterparty}`,
+            fiscal_year_id: fiscalYearId,
+            splits,
+          });
+          // Do NOT link txId to transaction_id — that field is reserved for the
+          // payment transaction (booked via Mutaties → Factuurbetaling).
+          // The journal entry above captures revenue/expense + BTW for the aangifte.
+          void txId;
         }
       }
       // Non-fatal: contacts table might not exist yet on first run
