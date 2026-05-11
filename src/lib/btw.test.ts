@@ -8,6 +8,7 @@ import {
   getBtwDeadline,
   getKorStatus,
   getCurrentQuarter,
+  computeValidationResult,
 } from './btw'
 
 describe('mapRowsToRubrieken', () => {
@@ -162,5 +163,64 @@ describe('getCurrentQuarter', () => {
     expect(typeof year).toBe('number')
     expect([1, 2, 3, 4]).toContain(quarter)
     expect(year).toBeGreaterThan(2020)
+  })
+})
+
+describe('computeValidationResult', () => {
+  const baseRubrieken = {
+    r1a_omzet: 100000,
+    r1a_btw: 21000,
+    r1b_omzet: 0,
+    r1b_btw: 0,
+    r1e_omzet: 0,
+    r5a_subtotaal: 21000,
+    r5b_voorbelasting: 5000,
+    r5c_subtotaal: 16000, // 21000 - 5000 = 16000 ✓
+  }
+
+  it('status=submitted → INFO "Al ingediend"', () => {
+    const checks = computeValidationResult(baseRubrieken, 'submitted')
+    expect(checks).toHaveLength(1)
+    expect(checks[0].state).toBe('info')
+    expect(checks[0].label).toBe('Al ingediend')
+  })
+
+  it('rubrieken=null → WARN "Geen gegevens beschikbaar"', () => {
+    const checks = computeValidationResult(null, 'draft')
+    expect(checks).toHaveLength(1)
+    expect(checks[0].state).toBe('warn')
+    expect(checks[0].label).toBe('Geen gegevens beschikbaar')
+  })
+
+  it('non-zero rubrieken + consistent totals → 2x PASS', () => {
+    const checks = computeValidationResult(baseRubrieken, 'draft')
+    expect(checks).toHaveLength(2)
+    expect(checks[0]).toMatchObject({ state: 'pass', label: 'Aangifte compleet' })
+    expect(checks[1]).toMatchObject({ state: 'pass', label: 'Totalen kloppen' })
+  })
+
+  it('all-zero rubrieken → WARN "Geen boekingen gevonden" + PASS totals', () => {
+    const zeroRubrieken = {
+      r1a_omzet: 0, r1a_btw: 0, r1b_omzet: 0, r1b_btw: 0, r1e_omzet: 0,
+      r5a_subtotaal: 0, r5b_voorbelasting: 0, r5c_subtotaal: 0,
+    }
+    const checks = computeValidationResult(zeroRubrieken, 'final')
+    expect(checks).toHaveLength(2)
+    expect(checks[0]).toMatchObject({ state: 'warn', label: 'Geen boekingen gevonden' })
+    expect(checks[1]).toMatchObject({ state: 'pass', label: 'Totalen kloppen' })
+  })
+
+  it('totals mismatch > 1 cent → WARN "Totalen kloppen niet"', () => {
+    const mismatch = { ...baseRubrieken, r5c_subtotaal: 10000 } // should be 16000
+    const checks = computeValidationResult(mismatch, 'draft')
+    expect(checks).toHaveLength(2)
+    expect(checks[1]).toMatchObject({ state: 'warn', label: 'Totalen kloppen niet' })
+  })
+
+  it('totals mismatch ≤1 cent → PASS (rounding tolerance)', () => {
+    const almostMatch = { ...baseRubrieken, r5c_subtotaal: 15999 } // off by 1 cent
+    const checks = computeValidationResult(almostMatch, 'draft')
+    expect(checks).toHaveLength(2)
+    expect(checks[1]).toMatchObject({ state: 'pass', label: 'Totalen kloppen' })
   })
 })
