@@ -1,8 +1,262 @@
 # Stack Research
 
 **Domain:** Dutch Desktop Bookkeeping App (Taxy)
-**Researched:** 2026-05-02
-**Confidence:** HIGH for core stack · MEDIUM for accounting engine · LOW for Digipoort (new protocol in flux)
+**Last updated:** 2026-05-07 (v2.0 additions)
+**v1.0 Researched:** 2026-05-02
+
+---
+
+## v2.0 ADDITIONS — New Features Only
+
+> Existing stack (Tauri 2.x, React, TypeScript, Vite, Vitest, SQLite via tauri-plugin-sql, tauri-plugin-fs, decimal.js, react-hook-form, zod, react-router-dom, Tailwind CSS 4) is unchanged. This section documents ONLY what v2.0 adds.
+
+### Overview
+
+| Feature | New Rust crates | New npm packages | New CI/config |
+|---------|----------------|-----------------|---------------|
+| Digipoort REST submission | `reqwest`, `quick-xml`, `tauri-plugin-store` | `@tauri-apps/plugin-store` | none |
+| Windows NSIS installer | none | none | `.github/workflows/release.yml` |
+| BTW validation UI | none | none | none |
+| Bank balance reconciliation | none | none | none |
+
+### Feature 1: Digipoort REST API Submission
+
+#### Protocol
+
+The **new Digipoort** (live November 2025; old WUS/SOAP koppelvlak retires April 1, 2026) uses:
+- **Transport**: HTTPS REST
+- **Authentication**: PKIoverheid client certificate — mutual TLS using PKCS#12 `.p12`/`.pfx` file
+- **Payload format**: **XBRL/XML** — Standard Business Reporting (SBR) instance document conforming to the Dutch NL Taxonomy (NT20/NT21) OmzetBelasting schema. NOT JSON. ~15–20 XML elements for a quarterly OB aangifte.
+
+**⚠️ API spec access**: The exact endpoint URLs, OAS spec, and field names are behind registration at `aansluiten.procesinfrastructuur.nl`. Implementation phase must start with obtaining the spec. A test/preprod environment is available via registration.
+
+#### Rust Crates to Add
+
+| Crate | Version | Purpose | Why not alternative |
+|-------|---------|---------|-------------------|
+| `reqwest` | `0.13.3` | HTTPS client for Digipoort REST call | Standard Rust async HTTP; tokio already present; `0.13` defaults to rustls but `native-tls` feature enables PKCS#12 identity loading |
+| `quick-xml` | `0.39.4` | Build the XBRL/XML OB aangifte document | Fixed ~15-element schema; no full XBRL processor needed; quick-xml is sufficient |
+| `tauri-plugin-store` | `2.4.3` | Persist Digipoort cert path, OIN, RSIN settings | Needed to remember config across launches; lighter than stronghold |
+
+**reqwest features required:**
+```toml
+reqwest = { version = "0.13", features = ["native-tls", "json", "multipart"] }
+```
+- `native-tls` is **required** for `Identity::from_pkcs12_der()` — rustls (the default) cannot load PKCS#12 format; PKIoverheid certs are delivered as `.p12`
+- `json` — parse any JSON status responses from Digipoort
+- `multipart` — Digipoort REST may require multipart submission
+
+**Cargo.toml additions:**
+```toml
+reqwest           = { version = "0.13", features = ["native-tls", "json", "multipart"] }
+quick-xml         = { version = "0.39", features = ["serialize"] }
+tauri-plugin-store = "2"
+```
+
+**Why NOT alternatives:**
+- `tauri-plugin-http`: Exposes reqwest to JS side only — cannot configure mTLS client certs from JS; Digipoort call must be a Rust `#[tauri::command]`
+- `rustls` direct: Cannot load `.p12` PKCS#12 files; native-tls uses OS TLS stack and supports PKCS#12 natively
+- `openssl` crate: Cross-platform build pain on Windows MSVC; native-tls is cleaner
+- Full XBRL library: None exists usably in Rust; quick-xml element writing is sufficient for the fixed OB schema
+- `tauri-plugin-stronghold` for passphrase: Over-engineered for v2.0 — ask passphrase on each submission
+
+#### npm additions
+```json
+"@tauri-apps/plugin-store": "^2"
+```
+
+#### tauri.conf.json additions
+```json
+"plugins": {
+  "store": {}
+}
+```
+
+#### Architecture note
+Digipoort submission **must** be a Rust `#[tauri::command]`, not a JS fetch:
+1. Client cert loading requires filesystem access to `.p12`
+2. PKI private key must not leave the Rust process
+3. `reqwest::Identity` is not serializable to JS
+
+---
+
+### Feature 2: Windows 10+ NSIS Installer
+
+#### Recommended approach: GitHub Actions `windows-latest` runner
+
+**Do NOT cross-compile from macOS.** Tauri docs state macOS→Windows cross-compilation "is not tested as much... should only be used as a last resort." Use a native `windows-latest` runner in CI instead.
+
+#### New file: `.github/workflows/release.yml`
+
+```yaml
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            args: '--target aarch64-apple-darwin'
+          - platform: macos-latest
+            args: '--target x86_64-apple-darwin'
+          - platform: windows-latest
+            args: ''
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Taxy v__VERSION__'
+          releaseDraft: true
+          args: ${{ matrix.args }}
+```
+
+#### tauri.conf.json addition (Windows NSIS config)
+
+```json
+"bundle": {
+  "windows": {
+    "nsis": {
+      "installMode": "currentUser"
+    }
+  }
+}
+```
+
+`currentUser` avoids UAC elevation — appropriate for a personal bookkeeping tool.
+
+#### What doesn't change in Rust
+
+Nothing. All existing crates (`rusqlite` with `bundled`, tauri plugins) compile cleanly on Windows MSVC via the `windows-latest` runner. No Rust code changes.
+
+#### WebView2
+
+Already configured in tauri.conf.json: `"webviewInstallMode": {"type": "downloadBootstrapper", "silent": true}`. WebView2 ships with Windows 11 and most Windows 10 22H2+ installs; the bootstrapper handles the rest silently.
+
+#### CI versions
+| Tool | Version |
+|------|---------|
+| `tauri-apps/tauri-action` | `v1` (action-v0.6.2, 2026-03-14) |
+| `dtolnay/rust-toolchain` | `stable` |
+| `actions/checkout` | `v4` |
+| `actions/setup-node` | `v4` |
+
+---
+
+### Feature 3: BTW Aangifte Validation UI
+
+**No new libraries required.**
+
+- Deadline calculation: Dutch BTW quarterly deadline = last day of month following quarter end (Q1→Apr 30, Q2→Jul 31, Q3→Oct 31, Q4→Jan 31). Trivial `Date` math in TypeScript — no `date-fns` needed.
+- Period validation: existing `tauri-plugin-sql` queries.
+- Amount to pay/receive: existing `decimal.js` eurocent arithmetic.
+- UI: existing React + Tailwind component patterns.
+
+**Do NOT add:** `date-fns` (overkill for simple calendar math), dedicated tax library (none exist for NL BTW).
+
+---
+
+### Feature 4: Bank Balance Reconciliation View
+
+**No new libraries required.**
+
+- SQL: cumulative `SUM()` window query on existing `splits`/`journal_entries` tables for account 1010
+- Display: existing `decimal.js` for eurocent → EUR formatting
+- UI: plain table with existing Tailwind styling
+
+**Do NOT add:** TanStack Table (existing data set is small; plain `<table>` sufficient), charting libraries (running balance table suffices for v2.0).
+
+---
+
+### Complete v2.0 Additions
+
+**Cargo.toml (src-tauri/Cargo.toml) — ADD:**
+```toml
+reqwest            = { version = "0.13", features = ["native-tls", "json", "multipart"] }
+quick-xml          = { version = "0.39", features = ["serialize"] }
+tauri-plugin-store = "2"
+```
+
+**package.json — ADD to dependencies:**
+```json
+"@tauri-apps/plugin-store": "^2"
+```
+
+**New files:**
+```
+.github/workflows/release.yml    # GitHub Actions multi-platform build + release
+```
+
+**tauri.conf.json — ADD:**
+```json
+// In bundle.windows:
+"nsis": { "installMode": "currentUser" }
+// In plugins:
+"store": {}
+```
+
+### What NOT to Add (Anti-Additions)
+
+| Candidate | Why Not |
+|-----------|---------|
+| `tauri-plugin-http` | Can't configure mTLS client certs from JS; Digipoort must be Rust-side |
+| `rustls` direct | Can't load PKCS#12 `.p12`; PKIoverheid cert format requires native-tls |
+| `openssl` crate | Cross-platform MSVC build pain; native-tls is cleaner |
+| XBRL Rust library | Doesn't exist usably; quick-xml sufficient for fixed OB schema |
+| `date-fns` | Standard `Date` sufficient for BTW deadline math |
+| `recharts`/`Chart.js` | Not needed for reconciliation v2.0 — table suffices |
+| TanStack Table | Overkill for single-account running balance |
+| `tauri-plugin-stronghold` | Over-engineered for cert passphrase in v2.0 |
+| `cargo-xwin` + macOS NSIS cross-compile | "Last resort" per Tauri docs; use `windows-latest` runner |
+| WiX MSI format | Windows-only build; NSIS is sufficient and cross-platform in CI |
+
+### v2.0 Version Reference
+
+| Addition | Version | Verified |
+|----------|---------|---------|
+| `reqwest` | 0.13.3 | crates.io 2026-05-07 |
+| `quick-xml` | 0.39.4 | crates.io 2026-05-07 |
+| `tauri-plugin-store` | 2.4.3 | crates.io 2026-05-07 |
+| `native-tls` (transitive) | 0.2.18 | crates.io 2026-05-07 |
+| `@tauri-apps/plugin-store` | ^2 | npm 2026-05-07 |
+| `tauri-apps/tauri-action` | v1 (action-v0.6.2) | GitHub 2026-03-14 |
+
+### v2.0 Sources
+
+| Claim | Source | Confidence |
+|-------|--------|-----------|
+| reqwest `Identity::from_pkcs12_der()` requires `native-tls` feature | Context7 `/websites/rs_reqwest_0_13_2_reqwest` | HIGH |
+| reqwest defaults to rustls (not native-tls) | Context7 reqwest README | HIGH |
+| New Digipoort live Nov 2025; WUS ends Apr 1, 2026 | logius.nl/digipoort | HIGH |
+| New Digipoort uses HTTPS REST transport | logius.nl "NIEUWE DIGIPOORT" section | HIGH |
+| BTW payload is XBRL/XML (SBR standard) | sbr-nl.nl confirms iXBRL/XBRL domain | MEDIUM |
+| API spec behind registration, not publicly browsable | aansluiten.procesinfrastructuur.nl | HIGH |
+| NSIS cross-platform; `.msi` Windows-only | Tauri docs `v2.tauri.app/distribute/windows-installer/` | HIGH |
+| macOS→Windows cross-compile "last resort" | Tauri docs same page | HIGH |
+| `tauri-plugin-http` no mTLS cert config from JS | tauri-apps/plugins-workspace README | HIGH |
+| `tauri-apps/tauri-action@v1` matrix pattern | tauri-action README, action-v0.6.2 | HIGH |
+| `installMode: currentUser` avoids UAC | Tauri NSIS config reference | HIGH |
+
+---
+
+## v1.0 BASELINE STACK (reference, do not re-research)
 
 ---
 

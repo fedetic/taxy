@@ -1,522 +1,581 @@
-# Architecture Patterns: Taxy — Dutch Desktop Bookkeeping App
+# Architecture: Taxy v2.0 — Integration Architecture for New Features
 
-**Domain:** Local desktop double-entry bookkeeping (Dutch eenmanszaak)
-**Researched:** 2025-05-02
-**Overall confidence:** HIGH (verified against GnuCash schema, Odoo NL localization, Digipoort WUS 2.0 implementations)
-
----
-
-## Component Overview
-
-The application decomposes into six clearly bounded components. Each has a single
-responsibility; the ledger is the canonical source of truth for everything else.
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                    UI Layer (Desktop Shell)              │
-│  Entry forms  │  Reports view  │  BTW aangifte form      │
-└───────┬───────┴───────┬────────┴────────┬────────────────┘
-        │               │                 │
-        ▼               ▼                 ▼
-┌───────────────┐  ┌──────────┐  ┌──────────────────────┐
-│  Ledger Core  │  │  Report  │  │   BTW Engine          │
-│  (journal +   │◄─│  Engine  │  │   (rubriek calculator │
-│   accounts)   │  │  (P&L,   │  │    + period lock)     │
-└───────┬───────┘  │  Balans) │  └──────────┬────────────┘
-        │          └──────────┘             │
-        │                                   │
-        ▼                                   ▼
-┌───────────────┐                ┌──────────────────────┐
-│  Data Layer   │                │  Digipoort Adapter   │
-│  (SQLite,     │                │  (SOAP/WUS 2.0,      │
-│   migrations) │                │   XBRL, PKI cert)    │
-└───────────────┘                └──────────────────────┘
-        ▲
-        │
-┌───────────────┐
-│ Import        │
-│ Subsystem     │
-│ (e-boekhouden │
-│  CSV/Excel)   │
-└───────────────┘
-```
-
-### Component Boundaries
-
-| Component | Responsibility | Reads From | Writes To | Talks To |
-|-----------|---------------|------------|-----------|----------|
-| **Ledger Core** | Journal entries, grootboekrekeningen, double-entry invariant (Σdebit = Σcredit) | Data Layer | Data Layer | — |
-| **BTW Engine** | Classify splits by BTW tarief, aggregate per rubriek per period, period locking | Ledger Core (read-only) | btw_periods table | Digipoort Adapter |
-| **Report Engine** | P&L, Balans, grootboek overzicht from ledger aggregates | Ledger Core (read-only) | — (renders in memory) | UI Layer |
-| **Data Layer** | SQLite file, schema migrations, typed queries | SQLite file | SQLite file | All components |
-| **Import Subsystem** | Parse e-boekhouden CSV/Excel, map to journal entries + accounts | Raw files | Ledger Core | — |
-| **Digipoort Adapter** | Serialize BTW period as XBRL OB-aangifte, submit via WUS 2.0 SOAP | BTW Engine | submission log | Belastingdienst endpoint |
-| **UI Layer** | Forms, navigation, report display | All components | Ledger Core, BTW Engine | User |
-
-**Key invariant:** The BTW Engine and Report Engine are **read-only consumers** of the
-ledger. They never write journal entries directly. BTW is derived from ledger data — it
-is never stored independently as a separate figure.
+**Domain:** Local desktop double-entry bookkeeping (Dutch eenmanszaak)  
+**Milestone:** v2.0 — Verification, Windows & Digipoort  
+**Researched:** 2026-05-04 (code-verified against actual v1.0 codebase)  
+**Overall confidence:** HIGH — all integration points verified by reading live source files
 
 ---
 
-## Data Model
+## Existing Architecture Reference
 
-### Core Principle: Transaction + Splits (the standard model)
+```
+Frontend (React/TS + Vite)
+  ├── src/App.tsx                  HashRouter — 8 routes
+  ├── src/components/
+  │   ├── layout/AppShell.tsx      Sidebar nav + fiscal year selector
+  │   ├── btw/BtwPage.tsx          BTW orchestrator (loads period, calculates rubrieken)
+  │   ├── btw/AangifteForm.tsx     OB-form display + lock/submit buttons
+  │   ├── btw/PeriodSelector.tsx   Quarter picker
+  │   ├── btw/KorIndicator.tsx     KOR threshold banner
+  │   ├── grootboek/GrootboekPage.tsx  Ledger view per account (running balance)
+  │   ├── rapporten/               W&V, Balans, Proefbalans
+  │   └── ...journal, facturen, accounts, settings, import, wizard
+  └── src/lib/
+      ├── db.ts                    getDb() singleton — tauri-plugin-sql
+      ├── btw.ts                   All BTW logic (calcRubriekenLive, lockBtwPeriod, etc.)
+      ├── grootboek.ts             getGrootboekEntries() — window-func running balance
+      ├── reports.ts               getWvEntries, getBalansEntries, getProefbalansEntries
+      ├── accounts.ts              CRUD on accounts table
+      └── ...transactions, invoices, settings, backup, import, contacts
 
-The industry-standard approach (used by GnuCash, Odoo, Frappe/ERPNext, piecash) is:
+Rust backend (Tauri 2.x)
+  └── src-tauri/src/
+      ├── lib.rs                   Plugin registration + invoke_handler
+      ├── backup.rs                create_backup, get_app_data_dir (2 commands)
+      └── db.rs                    migrations() vector (7 migrations)
 
-- **One `transactions` row** = the business event (invoice received, payment made, etc.)
-- **Two or more `splits` rows** = the legs of the double-entry posting
-- **Constraint enforced at application layer:** `SUM(split.amount) = 0` for every transaction  
-  (positives = debit, negatives = credit, using signed amounts — the single-entry-of-signed-amounts pattern)
+SQLite schema (7 migrations, current)
+  settings, accounts, fiscal_years, transactions, splits,
+  invoices, btw_periods, import_batches
+  Key column: btw_periods.digipoort_ref (already exists)
+  Key column: btw_periods.submitted_at (already exists)
 
-### Schema Sketch (SQLite DDL)
+CI/CD
+  No GitHub Actions workflows exist yet (.github/get-shit-done/ is GSD tooling,
+  not build automation). Zero CI pipelines to date.
+```
 
+**Sign convention throughout:** `amount_cents > 0` = debit, `< 0` = credit.  
+**Money rule:** All amounts are INTEGER eurocents. No floats anywhere.
+
+---
+
+## v2.0 Feature Integration Map
+
+Four new features integrate with the existing architecture. Summary before details:
+
+| Feature | New Rust commands | New migrations | New React components | Modified existing |
+|---------|-------------------|----------------|---------------------|-------------------|
+| RECON-01 Bank balance | 0 | 0 | 1 page + 1 lib | AppShell nav, App.tsx routes |
+| WIN-01 Windows installer | 0 | 0 | 0 | tauri.conf.json, new GH Actions workflow |
+| BTW-06 Validation pass | 0 | 0 | 1 panel component | BtwPage.tsx |
+| DIG-01 Digipoort submit | 2–3 commands | 1 (optional) | 1 panel + 1 lib | AangifteForm, BtwPage, settings |
+
+**No breaking schema changes.** All migrations are additive (`ALTER TABLE ADD COLUMN` or new table).  
+**No existing queries change.** New features add new queries alongside existing ones.
+
+---
+
+## Feature 1: RECON-01 — Bank Balance Reconciliation
+
+### What it does
+Shows the expected running balance of account 1010 (Betaalrekening) derived from
+journal splits, so the user can compare it against their actual bank statement balance
+and spot discrepancies.
+
+### Key insight: infrastructure already exists
+`src/lib/grootboek.ts → getGrootboekEntries(accountId, from, to)` already implements a
+window-function running balance query for any account. `GrootboekPage` renders it with
+date filters. The reconciliation view is a **specialised wrapper** around this existing
+machinery, pinned to account 1010 and focused on showing the current balance vs. an
+entered bank balance.
+
+### Data Flow
+
+```
+User opens Reconciliatie page
+  → getAccount(code='1010')           src/lib/accounts.ts  [existing]
+  → getGrootboekEntries(id, from, today)  src/lib/grootboek.ts  [existing]
+  → last entry.running_balance = expected bank balance
+  → user types actual bank balance
+  → component computes difference (inline, no DB)
+  → difference displayed with colour coding
+```
+
+The SQL query used is the existing window-function query from `grootboek.ts`:
 ```sql
--- ─────────────────────────────────────────────────────────
--- Rekeningschema (Chart of Accounts)
--- ─────────────────────────────────────────────────────────
-CREATE TABLE accounts (
-    id          INTEGER PRIMARY KEY,
-    code        TEXT NOT NULL UNIQUE,   -- e.g. "1300", "8000" (RGS-aligned)
-    name        TEXT NOT NULL,          -- e.g. "Debiteuren", "Omzet"
-    type        TEXT NOT NULL           -- ASSET | LIABILITY | EQUITY | INCOME | EXPENSE
-                CHECK (type IN ('ASSET','LIABILITY','EQUITY','INCOME','EXPENSE')),
-    parent_id   INTEGER REFERENCES accounts(id),  -- hierarchy for grouping
-    is_system   INTEGER NOT NULL DEFAULT 0,        -- 1 = part of shipped rekeningschema
-    is_active   INTEGER NOT NULL DEFAULT 1,
-    description TEXT
-);
-
--- Index for fast trial balance
-CREATE INDEX idx_accounts_type ON accounts(type);
-
--- ─────────────────────────────────────────────────────────
--- Dagboek / Journal Entries
--- ─────────────────────────────────────────────────────────
-CREATE TABLE transactions (
-    id              INTEGER PRIMARY KEY,
-    date            TEXT NOT NULL,              -- ISO-8601 date (YYYY-MM-DD)
-    description     TEXT NOT NULL,              -- omschrijving / boekingsomschrijving
-    reference       TEXT,                       -- factuur- of betalingskenmerk
-    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE INDEX idx_transactions_date ON transactions(date);
-
--- ─────────────────────────────────────────────────────────
--- Splits (legs of double-entry; every transaction ≥ 2 splits)
--- ─────────────────────────────────────────────────────────
-CREATE TABLE splits (
-    id              INTEGER PRIMARY KEY,
-    transaction_id  INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
-    account_id      INTEGER NOT NULL REFERENCES accounts(id),
-    -- Signed amount: positive = debit, negative = credit
-    -- Stored as INTEGER (eurocents) to avoid floating-point errors
-    amount_cents    INTEGER NOT NULL,
-    memo            TEXT,
-    -- BTW metadata (NULL if this split does not carry BTW)
-    btw_code        TEXT                        -- 'HOOG_VERK_21', 'LAAG_VERK_9', 'GEEN', 'HOOG_INK_21', …
-                    CHECK (btw_code IN (
-                        'HOOG_VERK_21',         -- 21% omzet (rubriek 1a)
-                        'LAAG_VERK_9',          -- 9% omzet (rubriek 1b)
-                        'GEEN_VERK_0',          -- 0% / vrijgesteld omzet (rubriek 1e)
-                        'HOOG_INK_21',          -- 21% inkoop / voorbelasting (rubriek 5b)
-                        'LAAG_INK_9',           -- 9% inkoop / voorbelasting (rubriek 5b)
-                        'GEEN',                 -- no BTW (general ledger only)
-                        NULL
-                    ))
-);
-
-CREATE INDEX idx_splits_transaction ON splits(transaction_id);
-CREATE INDEX idx_splits_account     ON splits(account_id);
-CREATE INDEX idx_splits_btw_code    ON splits(btw_code);   -- for BTW period aggregation
-
--- ─────────────────────────────────────────────────────────
--- BTW Periods (quarterly)
--- ─────────────────────────────────────────────────────────
-CREATE TABLE btw_periods (
-    id              INTEGER PRIMARY KEY,
-    year            INTEGER NOT NULL,
-    quarter         INTEGER NOT NULL CHECK (quarter BETWEEN 1 AND 4),
-    -- Aggregated rubriek values (eurocents; NULL until calculated)
-    r1a_omzet       INTEGER,   -- leveringen 21%
-    r1a_btw         INTEGER,
-    r1b_omzet       INTEGER,   -- leveringen 9%
-    r1b_btw         INTEGER,
-    r1c_omzet       INTEGER,   -- overige tarieven
-    r1c_btw         INTEGER,
-    r1e_omzet       INTEGER,   -- 0% / vrijgesteld
-    r5b_voorbelasting INTEGER, -- aftrekbare voorbelasting
-    r5d_kor         INTEGER,   -- kleineondernemersregeling vermindering (manual)
-    r5e_schatting   INTEGER,   -- vorige aangifte schatting (manual)
-    -- Calculated totals (derived, stored for submission record)
-    r5a_subtotaal   INTEGER,   -- r1a_btw + r1b_btw + r1c_btw
-    r5c_subtotaal   INTEGER,   -- r5a - r5b
-    r5f_totaal      INTEGER,   -- r5c - r5d - r5e
-    -- State machine
-    status          TEXT NOT NULL DEFAULT 'draft'
-                    CHECK (status IN ('draft', 'final', 'submitted')),
-    locked_at       TEXT,      -- timestamp when finalized (prevents re-opening)
-    submitted_at    TEXT,      -- timestamp of Digipoort delivery
-    digipoort_ref   TEXT       -- reference returned by Digipoort on delivery
-);
-
-CREATE UNIQUE INDEX idx_btw_periods_year_quarter ON btw_periods(year, quarter);
-
--- ─────────────────────────────────────────────────────────
--- Import Log (audit trail for e-boekhouden imports)
--- ─────────────────────────────────────────────────────────
-CREATE TABLE import_batches (
-    id              INTEGER PRIMARY KEY,
-    imported_at     TEXT NOT NULL DEFAULT (datetime('now')),
-    source_file     TEXT NOT NULL,
-    row_count       INTEGER NOT NULL,
-    transaction_ids TEXT NOT NULL    -- JSON array of created transaction IDs
-);
-
--- ─────────────────────────────────────────────────────────
--- App Settings (key/value, one row per setting)
--- ─────────────────────────────────────────────────────────
-CREATE TABLE settings (
-    key     TEXT PRIMARY KEY,
-    value   TEXT
-);
--- Stored: bedrijfsnaam, BTW-nummer (RSIN/OB-nummer), KvK, IBAN, 
---         schema version, digipoort endpoint preference (preprod/prod)
-```
-
-### Why Signed Integer Amounts (not separate debit/credit columns)?
-
-The signed single-column approach (`amount_cents INTEGER`) is recommended because:
-- The invariant `SUM(splits.amount_cents) = 0` per transaction is trivially checkable
-- Report queries (`SUM(amount_cents) WHERE account.type = 'INCOME'`) are simpler
-- Matches GnuCash, Odoo, and every modern implementation (separate debit/credit columns
-  are a holdover from paper ledgers and complicate balance queries)
-
-**Convention:** Debit = positive, Credit = negative. Normal balance by account type:
-- ASSET / EXPENSE → normal positive (debit balance)
-- LIABILITY / EQUITY / INCOME → normal negative (credit balance)
-- Reports negate INCOME/LIABILITY/EQUITY values for display (natural sign convention)
-
----
-
-## BTW Tracking Approach
-
-### Design Decision: Tag Splits, Not Transactions
-
-BTW is tracked **at the split level**, not the transaction level. This is because a single
-sale transaction generates two BTW-relevant splits: one for the omzet (rubriek 1a/1b) and
-one for the BTW bedrag itself (not a separate rubriek, it flows to 5b as voorbelasting on
-purchases). The `btw_code` column on `splits` determines which rubriek each split
-contributes to.
-
-### Standard Dutch Transaction Pattern (Verkoop factuur 21%)
-
-```
-Transaction: "Factuur #2024-001 - Consultancy dienst", date: 2024-04-15
-  Split 1: account=1300 (Debiteuren),     amount_cents=+121000  btw_code=NULL
-  Split 2: account=8000 (Omzet diensten), amount_cents=-100000  btw_code='HOOG_VERK_21'
-  Split 3: account=1810 (Te betalen BTW), amount_cents=-21000   btw_code='HOOG_VERK_21'
-  ─────────────────────────────────────────────────────────────
-  SUM = 0 ✓
-```
-
-The BTW Engine aggregates all splits with `btw_code='HOOG_VERK_21'` where the account
-type is INCOME → rubriek 1a omzet. The paired BTW account (1810) amount becomes rubriek
-1a btw. Splits on purchase (inkoop) accounts with `btw_code='HOOG_INK_21'` → rubriek 5b.
-
-### BTW Rubriek Mapping
-
-| btw_code | Rubriek omzet | Rubriek BTW | Tarief |
-|----------|---------------|-------------|--------|
-| `HOOG_VERK_21` | 1a | 1a | 21% |
-| `LAAG_VERK_9` | 1b | 1b | 9% |
-| `GEEN_VERK_0` | 1e | — | 0% |
-| `HOOG_INK_21` | — | 5b (voorbelasting) | 21% |
-| `LAAG_INK_9` | — | 5b (voorbelasting) | 9% |
-| `GEEN` | — | — | n/a |
-
-### Period Aggregation Query (example)
-
-```sql
--- Rubriek 1a omzet for Q2 2024
-SELECT SUM(s.amount_cents) AS r1a_omzet
+SELECT s.id, t.date, t.reference, t.description,
+       s.amount_cents,
+       SUM(s.amount_cents) OVER (ORDER BY t.date ASC, s.id ASC ROWS UNBOUNDED PRECEDING)
+         AS running_balance
 FROM splits s
-JOIN transactions t ON t.id = s.transaction_id
-JOIN accounts a ON a.id = s.account_id
-WHERE t.date BETWEEN '2024-04-01' AND '2024-06-30'
-  AND s.btw_code = 'HOOG_VERK_21'
-  AND a.type = 'INCOME';
+JOIN transactions t ON s.transaction_id = t.id
+WHERE s.account_id = $1 AND t.is_deleted = 0 AND t.date BETWEEN $2 AND $3
+ORDER BY t.date ASC, s.id ASC
 ```
 
-### Period Locking
-
-Once a BTW period is set to `status='final'`, the BTW Engine should reject any attempt
-to post journal entries with dates inside that period. Implement via:
-1. Application-layer check before insert (not a DB trigger — keep logic in app)
-2. Visual indicator in UI ("Periode afgesloten")
-
----
-
-## Report Generation
-
-### P&L (Winst- en Verliesrekening)
-
+For the balance-only use case (just the current balance, no line-by-line display),
+a simpler aggregate query is also viable:
 ```sql
--- Net income per account for a date range
-SELECT a.code, a.name, SUM(s.amount_cents) AS balance
-FROM splits s
-JOIN transactions t ON t.id = s.transaction_id
-JOIN accounts a ON a.id = s.account_id
-WHERE a.type IN ('INCOME', 'EXPENSE')
-  AND t.date BETWEEN :from_date AND :to_date
-GROUP BY a.id
-ORDER BY a.code;
+SELECT COALESCE(SUM(s.amount_cents), 0) AS balance_cents
+FROM splits s JOIN transactions t ON s.transaction_id = t.id
+WHERE s.account_id = $1 AND t.is_deleted = 0 AND t.date <= $2
 ```
 
-- INCOME accounts: negate `balance` for display (credit-normal → show as positive revenue)
-- EXPENSE accounts: display `balance` as-is (debit-normal → positive = cost)
-- Net profit = SUM(INCOME) − SUM(EXPENSE)
+### New Components
 
-### Balance Sheet (Balans)
+| File | Type | Purpose |
+|------|------|---------|
+| `src/lib/reconciliatie.ts` | **NEW lib** | `getAccount1010Id()`, `getBetaalrekeningBalance(asOf)` — thin wrappers |
+| `src/components/reconciliatie/ReconciliatePage.tsx` | **NEW component** | Full page: date picker, expected balance, actual balance input, difference display |
 
+### Modified Components
+
+| File | Change |
+|------|--------|
+| `src/App.tsx` | Add `<Route path="reconciliatie" element={<ReconciliatePage />} />` |
+| `src/components/layout/AppShell.tsx` | Add `{ label: 'Reconciliatie', to: '/reconciliatie' }` to `navItems` array |
+
+### Schema Changes
+**None.** All data comes from existing `splits` + `transactions` + `accounts` tables.
+
+### UI Design Notes
+- Default date = today (shows current expected balance vs. today's bank statement)
+- Show the full ledger table below the summary (reuse or adapt GrootboekPage table)
+- Difference line: green if 0, red if non-zero, amount + "te veel" / "te weinig" label
+- `account 1010` should be looked up by `code = '1010'`, not hardcoded by `id`
+- Handle the edge case where account 1010 doesn't exist (graceful empty state)
+
+### Integration risk: LOW
+Pure frontend, reads existing data, no Rust changes, no schema changes.
+
+---
+
+## Feature 2: WIN-01 — Windows 10+ Installer
+
+### What it does
+Produces a downloadable `.exe` (NSIS) installer for Windows 10+ via GitHub Actions CI.
+
+### Key insight: Tauri bundler is already configured
+`tauri.conf.json` has `"bundle": { "active": true, "targets": "all" }` and already
+includes `icons/icon.ico`. The `targets: "all"` directive causes Tauri to build NSIS
+(`.exe`) on Windows runners automatically. No code changes needed — this is a **pure
+CI/CD change**.
+
+### Data Flow (build pipeline)
+
+```
+git push → GitHub Actions trigger
+  → Windows runner: cargo tauri build
+      → npm run build (Vite frontend)
+      → cargo build --release (Rust)
+      → Tauri bundler: produces taxy_x.x.x_x64-setup.exe (NSIS)
+  → macOS runner: cargo tauri build (existing/planned)
+      → produces taxy_x.x.x_x64.dmg + .app
+  → Release artifacts uploaded to GitHub Release
+```
+
+### New Files
+
+| File | Type | Purpose |
+|------|------|---------|
+| `.github/workflows/release.yml` | **NEW** | Multi-platform release workflow: Windows + macOS build matrix |
+
+### Modified Files
+
+| File | Change |
+|------|--------|
+| `src-tauri/tauri.conf.json` | Optionally pin `"targets": ["nsis", "dmg"]` instead of `"all"` to avoid building unused formats |
+
+### Recommended Workflow Structure (`.github/workflows/release.yml`)
+
+```yaml
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: '*.exe'
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            artifact: '*.dmg'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: ${{ matrix.target }} }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Taxy ${{ github.ref_name }}'
+          args: --target ${{ matrix.target }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```
+
+### Key Technical Considerations
+
+**Cross-compilation is not viable.** Tauri apps link against OS-native WebView2 (Windows)
+and WKWebView (macOS). Cross-compiling from macOS to Windows would require the Windows
+SDK, MSVC toolchain, and WebView2 SDK — not practical in CI. Use native runners.
+
+**Windows-specific Rust dependencies to verify:**
+- `tauri-plugin-single-instance` — works on Windows (uses named pipes)
+- `rusqlite` with `bundled` feature — statically links SQLite, no system lib required ✓
+- `chrono` — cross-platform ✓
+- `tokio` — cross-platform ✓
+
+**NSIS vs WiX:** Tauri 2.x defaults to NSIS for Windows installers. WiX is also supported
+but requires the WiX Toolset installed on the runner. NSIS is simpler and is what
+`tauri-action` handles automatically. Stick with NSIS.
+
+**Code signing:** For production distribution, Windows requires signing the `.exe` to
+avoid SmartScreen warnings. For internal/friend distribution, unsigned is acceptable.
+If needed later, add `TAURI_SIGNING_PRIVATE_KEY` / Windows EV cert via secrets.
+
+### Schema Changes
+**None.**
+
+### Integration risk: LOW (build pipeline only)
+Completely independent of all application features. Can be developed and merged in
+isolation at any point. Finding CI issues early prevents last-minute scrambles.
+
+---
+
+## Feature 3: BTW-06 — BTW Aangifte Validation Pass
+
+### What it does
+A validation panel within the existing BTW tab that runs a series of checks on the
+current period's BTW data before the user locks/submits, showing a clear pass/fail
+summary with Dutch explanatory text.
+
+### Key insight: all data is already loaded in BtwPage
+`BtwPage.tsx` already loads `period` (BtwPeriodRow), `rubrieken` (BtwRubrieken), and
+`korOmzet`. The validation pass is a **new presentational component** that receives
+these already-loaded values as props and derives pass/fail from pure logic — no new
+DB queries, no new Rust commands.
+
+### Validation Checks to Implement
+
+| Check | Logic | Source data |
+|-------|-------|-------------|
+| Period has entries | `rubrieken.r1a_omzet + r1b_omzet + r1e_omzet + r5b_voorbelasting > 0` | rubrieken (already loaded) |
+| r5c check | `r5c_subtotaal === r5a_subtotaal - r5b_voorbelasting` | rubrieken |
+| Deadline status | `daysUntilDeadline` → overdue / urgent / OK | `getDaysUntilDeadline()` (existing) |
+| KOR threshold | `getKorStatus(korOmzet)` → null / warning / exceeded | `getKorStatus()` (existing) |
+| Period status | Not already submitted | `period.status` |
+| Amount to pay/receive | Clear display of r5c_subtotaal direction | rubrieken |
+
+### Data Flow
+
+```
+BtwPage loads period + rubrieken + korOmzet  [existing]
+  → passes all three as props to new BtwValidatiePanel
+  → BtwValidatiePanel derives checks via pure functions (no DB)
+  → renders pass/fail list + payment summary
+```
+
+### New Components
+
+| File | Type | Purpose |
+|------|------|---------|
+| `src/components/btw/BtwValidatiePanel.tsx` | **NEW component** | Validation checklist + "Te betalen / Terug te vragen" summary |
+
+Optionally extract pure validation logic into:
+
+| File | Type | Purpose |
+|------|------|---------|
+| `src/lib/btwValidatie.ts` | **NEW lib (optional)** | `validateBtwPeriod(rubrieken, period, korOmzet, daysUntil): ValidationResult[]` — pure, testable |
+
+### Modified Components
+
+| File | Change |
+|------|--------|
+| `src/components/btw/BtwPage.tsx` | Render `<BtwValidatiePanel>` between `<KorIndicator>` and `<AangifteForm>` |
+
+Minimal change to `BtwPage.tsx` — pass existing state values as props:
+```tsx
+{rubrieken && period && !loading && (
+  <BtwValidatiePanel
+    rubrieken={rubrieken}
+    period={period}
+    korOmzet={korOmzet}
+    daysUntilDeadline={daysUntil}
+  />
+)}
+```
+
+### Schema Changes
+**None.** Validation is derived from data already in the DB and already loaded.
+
+### Suggested ValidationResult type
+```typescript
+interface ValidationResult {
+  check: string          // human-readable check name
+  passed: boolean
+  severity: 'info' | 'warning' | 'error'
+  message: string        // Dutch explanation
+}
+```
+
+### Integration risk: LOW
+Pure frontend addition. Slots into BtwPage between existing components. No new data
+loading. Extracting logic into `btwValidatie.ts` makes it easily unit-testable (follows
+the pattern of existing `btw.test.ts`).
+
+---
+
+## Feature 4: DIG-01 — Digipoort REST API Submission
+
+### What it does
+Allows the user to submit a locked BTW aangifte directly to the Belastingdienst via
+the Digipoort machine-to-machine API, using a PKI (PKIoverheid/eHerkenning) client
+certificate. Status and reference number are stored back to `btw_periods`.
+
+### Key insight: this is the most complex feature
+
+DIG-01 requires:
+1. New Rust module with HTTP client (PKI client cert TLS)
+2. Cert file selection and secure password handling
+3. Digipoort API payload construction (OB-aangifte format)
+4. Response parsing and reference storage
+5. New settings for cert path configuration
+
+**Important caveat from PROJECT.md:** "new REST API not publicly documented as of
+2026-05-02". The exact endpoint URL and payload format require research during
+implementation. The architecture below is designed to be correct structurally while
+leaving payload details to the implementation phase.
+
+### Data Flow
+
+```
+User (DigipoortPanel) clicks "Indienen via Digipoort"
+  → dialog: select .p12 cert file  (tauri-plugin-dialog, existing)
+  → input: cert password
+  → invoke('digipoort_submit', { year, quarter, certPath, certPassword })
+
+Rust (digipoort.rs):
+  1. SELECT * FROM btw_periods WHERE year=? AND quarter=? AND status='final'
+     (reads from DB via rusqlite — same pattern as backup.rs)
+  2. Build OB-aangifte JSON/XML payload from rubriek values
+  3. Load PKCS#12 cert from certPath + certPassword
+  4. Configure reqwest with client cert (native-tls or rustls)
+  5. POST to Digipoort REST endpoint
+  6. Parse response → extract reference number
+  7. UPDATE btw_periods SET status='submitted',
+       submitted_at=datetime('now'), digipoort_ref=?
+     WHERE year=? AND quarter=? AND status='final'
+  8. Return { ok: true, reference: "..." } or Err(message)
+
+Frontend:
+  → shows success toast with reference number
+  → reloads period (now status='submitted')
+```
+
+### New Rust Code
+
+**New file: `src-tauri/src/digipoort.rs`**
+
+```rust
+// New Tauri commands:
+#[command]
+pub async fn digipoort_submit(
+    app: AppHandle,
+    year: i32,
+    quarter: i32,
+    cert_path: String,
+    cert_password: String,
+) -> Result<DigipoortResponse, String>
+
+#[command]
+pub async fn digipoort_check_status(
+    app: AppHandle,
+    year: i32,
+    quarter: i32,
+) -> Result<DigipoortStatus, String>
+```
+
+**Modified: `src-tauri/src/lib.rs`**
+```rust
+mod digipoort;
+// Add to invoke_handler:
+digipoort::digipoort_submit,
+digipoort::digipoort_check_status,
+```
+
+**New Cargo dependencies (`Cargo.toml`):**
+```toml
+reqwest = { version = "0.12", features = ["json", "native-tls"] }
+native-tls = { version = "0.2", features = ["pkcs12"] }
+# OR alternatively:
+# reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
+# p12 = "0.6"   # PKCS#12 parsing
+```
+
+The `native-tls` approach is preferred because PKIoverheid certificates often use
+PKCS#12 format (`.p12`/`.pfx`) with legacy OpenSSL-compatible encryption that
+rustls does not always support. `native-tls` delegates to the OS TLS stack.
+
+### New Frontend Code
+
+| File | Type | Purpose |
+|------|------|---------|
+| `src/lib/digipoort.ts` | **NEW lib** | `invoke('digipoort_submit', ...)` wrapper, types, error handling |
+| `src/components/btw/DigipoortPanel.tsx` | **NEW component** | Cert file picker, password field, submit button, status display |
+
+### Modified Frontend Code
+
+| File | Change |
+|------|--------|
+| `src/components/btw/AangifteForm.tsx` | Add `onDigipoortSubmit?: () => Promise<void>` prop; show DigipoortPanel when status='final' |
+| `src/components/btw/BtwPage.tsx` | Wire up `handleDigipoortSubmit` handler, reload period after submission |
+
+### Schema Changes
+
+**btw_periods already has:** `digipoort_ref TEXT` and `submitted_at TEXT` — no changes needed for basic reference storage.
+
+**Optional new migration** if submission audit logging is desired:
 ```sql
--- All-time balances (balans is cumulative, not period-based)
-SELECT a.code, a.name, a.type, SUM(s.amount_cents) AS balance
-FROM splits s
-JOIN accounts a ON a.id = s.account_id
-WHERE a.type IN ('ASSET', 'LIABILITY', 'EQUITY')
-  -- Optional: AND t.date <= :as_of_date
-GROUP BY a.id
-ORDER BY a.code;
+-- Migration 008: Digipoort submission log
+CREATE TABLE IF NOT EXISTS digipoort_submissions (
+    id              INTEGER PRIMARY KEY,
+    btw_period_id   INTEGER NOT NULL REFERENCES btw_periods(id),
+    submitted_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    cert_fingerprint TEXT,            -- SHA-256 of cert (not password), for audit
+    request_payload TEXT,             -- serialized payload (for debugging)
+    response_status INTEGER,          -- HTTP status code
+    response_body   TEXT,             -- raw response
+    digipoort_ref   TEXT              -- reference from successful response
+);
 ```
 
-- ASSET: show `balance` as-is (positive = asset)
-- LIABILITY / EQUITY: negate for display (credit-normal)
-- Check: SUM(ASSET) = SUM(LIABILITY) + SUM(EQUITY) + net income since last close
-
-### Grootboek Overzicht (Account Detail)
-
-```sql
-SELECT t.date, t.description, t.reference, s.amount_cents, s.memo
-FROM splits s
-JOIN transactions t ON t.id = s.transaction_id
-WHERE s.account_id = :account_id
-ORDER BY t.date, t.id;
+**New settings keys** (stored in existing `settings` table, no migration needed):
+```
+digipoort_cert_path      -- last-used cert file path (convenience, not security)
+digipoort_endpoint_mode  -- 'preprod' | 'prod' (default: 'preprod' until user opts in)
 ```
 
-With running balance computed in application layer (window function or Python/JS loop).
+**Note:** Never store the cert password in settings. Require it on each submission.
+
+### New files for `src-tauri/src/lib.rs` registration
+```rust
+mod digipoort;
+// in invoke_handler:
+digipoort::digipoort_submit,
+digipoort::digipoort_check_status,
+```
+
+### Integration risk: HIGH
+
+- **External API dependency:** Digipoort endpoint URL and exact payload format are not
+  yet publicly documented (as of v1.0 ship date). Implementation requires research into
+  the actual API spec. Use preprod/sandbox environment during development.
+- **PKI cert handling complexity:** PKCS#12 files vary in encryption algorithm. Test with
+  actual PKIoverheid/eHerkenning certificates early. The `openssl` crate or `native-tls`
+  are the practical options; `rustls` may not support all legacy PKCS#12 variants.
+- **Security:** Cert password must never be logged or stored. Validate `status='final'`
+  before submission in Rust (not just frontend).
+- **Error surface:** Network errors, cert errors, API validation errors, and Digipoort
+  business logic rejections each need distinct Dutch error messages for the user.
 
 ---
 
-## Data Flow
+## Recommended Build Order
+
+### Ordering rationale
 
 ```
-User Input (journal entry form)
-        │
-        ▼
-  [Validation] ← enforce Σ=0, date not in locked period, valid accounts
-        │
-        ▼
-  Ledger Core ──writes──► Data Layer (SQLite)
-        │
-        ├──► Report Engine (reads splits on demand → P&L / Balans output)
-        │
-        └──► BTW Engine
-                  │ aggregates by rubriek + period
-                  ▼
-            btw_periods (stored aggregate)
-                  │
-                  ├──► UI: BTW aangifte form (prefilled rubriek fields)
-                  │
-                  └──► Digipoort Adapter
-                              │ serialize as XBRL OB-aangifte
-                              │ sign with PKIoverheid X.509 cert
-                              │ SOAP envelope (WUS 2.0)
-                              ▼
-                        Belastingdienst Digipoort endpoint
-                              │
-                              └──► status log → btw_periods.digipoort_ref
-
-Import Subsystem:
-  e-boekhouden CSV/Excel file
-        │
-        ▼
-  [Parse + Map] → account code lookup/create → journal entries
-        │
-        ▼
-  Ledger Core (same write path as manual entry)
-        │
-        ▼
-  import_batches log (audit trail)
+WIN-01  ──────────────────────────────────────────────── (independent, unblocks infra)
+RECON-01 ─────────────────────────────────────────────── (independent, pure frontend)
+BTW-06  ─────────────────────────────────────────────── (extends existing BTW tab)
+DIG-01  ─────────────── depends on BTW-06 data being stable ──────────────────────────
 ```
+
+### Recommended sequence
+
+**Phase 1: WIN-01 — Windows Installer CI** *(do first)*
+- Rationale: Completely independent of all features. Finding build/CI problems early
+  prevents blocking the release. A Windows build failure late in the milestone is much
+  more painful than one caught early. Windows runner setup, Rust toolchain, and
+  `tauri-action` configuration should be verified before feature code is written.
+- Deliverable: `.github/workflows/release.yml` that produces a signed-or-unsigned
+  `.exe` artifact on tag push.
+- Risk: LOW. If it fails, it fails on CI — no user-facing impact.
+
+**Phase 2: RECON-01 — Bank Balance Reconciliation** *(second)*
+- Rationale: Zero schema changes, zero Rust changes, zero test breakage risk. Delivers
+  tangible user value immediately. Uses existing `getGrootboekEntries` machinery — the
+  integration is a thin wrapper around already-proven code.
+- Deliverable: New `/reconciliatie` route showing 1010 balance vs. user-input bank balance.
+- Risk: LOW.
+
+**Phase 3: BTW-06 — Validation Pass** *(third)*
+- Rationale: Frontend-only addition to the BTW tab. Pure derived logic from already-
+  loaded state. Has no side effects on the existing lock/submit flow. Builds confidence
+  in the BTW data layer before DIG-01 depends on it.
+- Deliverable: `BtwValidatiePanel` rendered in `BtwPage` with 5+ validation checks.
+- Risk: LOW. If validation logic is wrong, it's a display bug — no data is modified.
+
+**Phase 4: DIG-01 — Digipoort Submission** *(last)*
+- Rationale: Depends on BTW-06 being stable (DIG-01 submits the same period data that
+  BTW-06 validates). Has the highest integration risk (external API, PKI certs, Rust
+  HTTP client). Must be last because: (a) requires Digipoort API research, (b) cannot
+  be meaningfully tested without a preprod endpoint, (c) has the most error paths to
+  handle, (d) schema changes (if any) should come after other features are stable.
+- Deliverable: `DigipoortPanel` + Rust `digipoort_submit` command + preprod test.
+- Risk: HIGH. Flag for deeper research phase.
+
+### Dependency graph
+
+```
+WIN-01 ──────────► Release artifacts (no feature dependency)
+     │
+RECON-01 ─────────► /reconciliatie page (no feature dependency)
+     │
+BTW-06 ───────────► BtwValidatiePanel (reads same data as DIG-01 will submit)
+     │
+     └──────────► DIG-01 ──► Digipoort submission (requires BTW data validated)
+```
+
+### What is parallel-safe
+
+WIN-01 and RECON-01 can be developed simultaneously — no shared files.  
+BTW-06 and RECON-01 can overlap once RECON-01 is on its own route/component.  
+DIG-01 must wait for BTW-06 to be stable.
 
 ---
 
-## Integration Points
+## Cross-Cutting Concerns
 
-### Digipoort (BTW Aangifte Submission)
+### Error handling convention (existing, must follow)
+- Rust commands return `Result<T, String>` — error is a plain Dutch-friendly string
+- Frontend catches errors and shows them in a `toast` or inline error paragraph
+- Never surface raw Rust/SQL error strings to the user
 
-**Protocol:** WUS 2.0 — SOAP-based web services over HTTPS  
-**Payload format:** XBRL (OB-aangifte taxonomy from SBR/Belastingdienst)  
-**Authentication:** PKIoverheid X.509 certificate (mutual TLS + XML-DSig message signing)  
-**Endpoints:**
-- Preprod/conformance: for development and testing (no real submissions)
-- Production: `https://digipoort.procesinfrastructuur.nl` (actual filing)
+### No breaking changes contract
+- All new migrations use `CREATE TABLE IF NOT EXISTS` or `ALTER TABLE ADD COLUMN`
+- Never `DROP TABLE`, `DROP COLUMN`, or rename existing columns
+- Existing queries in `src/lib/*.ts` must continue to work unchanged
 
-**Integration architecture:**
+### Settings table pattern (existing)
+New settings are plain `INSERT OR REPLACE INTO settings (key, value)` — no migration
+needed for new keys. Read with `SELECT value FROM settings WHERE key = ?`. Used for:
+- `digipoort_cert_path` (DIG-01)
+- `digipoort_endpoint_mode` (DIG-01)
 
-```
-BTW Engine → Digipoort Adapter
-  ├── Build XBRL document (BTW rubriek values → OB-aangifte taxonomy)
-  ├── Sign XML with private key (XML-DSig, WS-Security)
-  ├── Wrap in SOAP envelope (WUS 2.0 delivery message)
-  ├── HTTP POST with mutual TLS (PKIoverheid client cert)
-  ├── Parse delivery response (kenmerk/reference)
-  └── Poll status endpoint until 400/500 status
-```
+### Rust command registration pattern (existing)
+All new Tauri commands must be:
+1. Declared with `#[command]` in their module
+2. Registered in `lib.rs` via `tauri::generate_handler![...]`
+3. Accessible from frontend via `invoke('command_name', args)`
 
-**Key complexity:** Certificate management. Users must obtain a PKIoverheid certificate
-(via a TSP such as QuoVadis, KPN, DigiCert NL). The app must support:
-- Loading PEM/PFX/P12 certificate files
-- Passphrase-protected private keys
-- Certificate expiry warnings
-
-**Isolation:** The Digipoort Adapter is a thin, isolated module. All other components
-function fully without it. It is activated only when the user explicitly chooses to submit.
-
-**Reference implementations:**
-- `pkortekaas/wus-js` — TypeScript/Node WUS 2.0 example (MIT)
-- `OpenSBR/DigipoortWusConnection` — official Logius sample code
-- `beemsoft/digipoort-microservice` — XBRL + Digipoort Java microservice
-
-### e-boekhouden Import
-
-**Format:** CSV export from e-boekhouden.nl (date, grootboekrekening code, omschrijving, 
-debet, credit, BTW-code, relatie)  
-**Challenge:** e-boekhouden uses a single-row-per-split format with separate debet/credit
-columns — must be mapped to the transaction+splits model. Transactions sharing the same
-factuurkenmerk can be grouped.  
-**Account mapping:** e-boekhouden account codes may not match app's default rekeningschema;
-first import should present a mapping UI or apply best-effort auto-mapping by code.
-
----
-
-## Build Order
-
-Dependencies flow strictly upward in this list — nothing should be built before its
-prerequisites.
-
-### Phase 1 — Data Layer Foundation
-**Must be first.** Everything else depends on the schema.
-- SQLite database initialization + connection
-- Schema DDL (all tables above)
-- Migration framework (for schema evolution between versions)
-- Settings table + basic app configuration
-
-### Phase 2 — Ledger Core (Accounting Engine)
-**Must precede reports and BTW.**
-- Account CRUD (with default Dutch rekeningschema pre-loaded)
-- Transaction + splits CRUD with Σ=0 validation
-- Account balance queries (trial balance)
-- Account hierarchy (parent/child for grouping in reports)
-
-### Phase 3 — UI: Journal Entry + Rekeningschema
-**Requires Phase 2.** First functional user-facing feature.
-- Grootboek account list / edit
-- Journal entry form (transaction header + split rows, running balance display)
-- Grootboek overzicht (account detail ledger view)
-- Basic trial balance view
-
-### Phase 4 — Report Engine
-**Requires Phase 2.** Read-only; no new writes.
-- P&L (Winst- en Verliesrekening) for arbitrary date range
-- Balans (as-of date)
-- Report UI (table display, period selector, print/export to PDF)
-
-### Phase 5 — BTW Engine
-**Requires Phase 2 (reads ledger) + Phase 3 (BTW codes on splits).**
-- BTW code classification logic (btw_code on splits)
-- Period detection (Q1–Q4 based on transaction dates)
-- Rubriek aggregation queries (1a, 1b, 1e, 5b)
-- btw_periods calculation + storage
-- KOR/schatting manual adjustments (5d, 5e)
-- Period locking (prevent posting into finalized periods)
-- BTW aangifte form UI (rubriek display, manual overrides)
-
-### Phase 6 — Import Subsystem
-**Requires Phase 2 (writes to ledger).**
-- e-boekhouden CSV parser
-- Account code mapper (code lookup + fallback UI)
-- Duplicate detection (prevent re-importing same transactions)
-- Import preview + confirm flow
-- import_batches audit log
-
-### Phase 7 — Digipoort Adapter (optional)
-**Requires Phase 5 (needs finalized BTW period).**
-- Certificate loading (PEM/P12/PFX)
-- XBRL OB-aangifte document builder
-- WUS 2.0 SOAP client + XML-DSig signing
-- Delivery + status polling
-- Submission log + status display in UI
-- Preprod/conformance testing support
-
----
-
-## Anti-Patterns to Avoid
-
-### 1. Storing BTW as a Separate Top-Level Entity
-**What goes wrong:** Creating a `btw_entries` table that stores BTW independently from
-journal entries. Leads to drift between ledger and BTW — the two disagree, and you can't
-reconcile them.  
-**Instead:** BTW is always derived from splits tagged with `btw_code`. The `btw_periods`
-table is a materialized aggregate, not a source of truth.
-
-### 2. Floating-Point Money Storage
-**What goes wrong:** Storing amounts as `REAL` or `FLOAT` leads to rounding errors that
-accumulate and break the Σ=0 invariant.  
-**Instead:** Store all amounts as `INTEGER` eurocents. Display layer divides by 100 for
-rendering.
-
-### 3. Separate Debit/Credit Columns
-**What goes wrong:** `amount_debit REAL, amount_credit REAL` requires nulls and
-conditional logic everywhere. Queries become `COALESCE(debit,0) - COALESCE(credit,0)`.  
-**Instead:** Single signed integer column. Application enforces sign convention.
-
-### 4. Treating Accounts as Flat List
-**What goes wrong:** No parent hierarchy means you can't group accounts into sections
-(Vaste Activa, Vlottende Activa, etc.) for the Balans report without hardcoding ranges.  
-**Instead:** `parent_id` self-reference from the start. Default rekeningschema ships with
-hierarchy pre-populated. Reports traverse the tree for grouping.
-
-### 5. Writing BTW or Report Logic Directly to the Ledger Layer
-**What goes wrong:** Coupling report queries to the data access layer makes testing hard
-and forces UI changes to touch the database code.  
-**Instead:** Data Layer exposes typed query methods (repositories). Report Engine and BTW
-Engine call these methods — they do not build their own SQL.
-
-### 6. Allowing Period Re-opening After Submission
-**What goes wrong:** Editing journal entries after a BTW period is filed with Digipoort
-creates a discrepancy between what was submitted and what the ledger shows.  
-**Instead:** Period locking is enforced at the application layer. If corrections are
-needed post-submission, a new corrective journal entry is posted in the current open
-period (standard accounting practice: no retroactive edits).
-
----
-
-## Scalability Considerations
-
-This is a single-user local app; performance is not a concern at the target scale
-(< 1,000 transactions/year). However:
-
-| Concern | Approach |
-|---------|----------|
-| Large import (multi-year history) | Import in a single SQLite transaction; show progress |
-| Slow reports | Add composite index on `(account_id, date)` across splits+transactions join if needed |
-| Schema migrations | Store version in `settings` table; run migrations on startup |
-| Data backup | App should expose "Export SQLite file" as backup mechanism; single-file DB makes this trivial |
+### Testing approach (existing pattern)
+- Unit tests live in `src/lib/*.test.ts` (Vitest)
+- Pure logic functions (like `btwValidatie.ts`) should have full unit test coverage
+- Integration tests (full DB) are not yet present; stick to unit tests for now
+- Rust has no tests currently; basic `#[cfg(test)]` tests for payload construction
+  would be valuable for DIG-01
 
 ---
 
@@ -524,10 +583,12 @@ This is a single-user local app; performance is not a concern at the target scal
 
 | Source | Confidence | What it informed |
 |--------|-----------|-----------------|
-| GnuCash SQL backend source (`gnc-account-sql.cpp`, `gnc-transaction-sql.cpp`) | HIGH | Accounts + transaction/splits schema design |
-| Piecash (Python GnuCash API) — Context7 `/sdementen/piecash` | HIGH | Double-entry patterns, split model, account types |
-| Odoo NL localization — `l10n_nl_tax_statement` (OCA GitHub) | HIGH | Dutch BTW rubriek structure (1a–5f), period lifecycle |
-| ERPNext `journal_entry.py` + `profit_and_loss_statement.py` | HIGH | P&L report generation pattern from ledger aggregates |
-| `pkortekaas/wus-js` README | HIGH | Digipoort WUS 2.0 protocol, PKIoverheid cert requirement |
-| `OpenSBR/DigipoortWusConnection` README | HIGH | Digipoort architecture, Logius links |
-| Martin Fowler — "Patterns for Accounting" (2006, martinfowler.com) | MEDIUM | Accounting pattern vocabulary (Account, Entry, Transaction) |
+| Live codebase — `src/lib/btw.ts` | HIGH | BtwRubrieken types, calcRubriekenLive, existing validation data |
+| Live codebase — `src/lib/grootboek.ts` | HIGH | Running balance query reuse for RECON-01 |
+| Live codebase — `src-tauri/src/lib.rs` | HIGH | Command registration pattern for DIG-01 |
+| Live codebase — `src-tauri/migrations/*.sql` | HIGH | Schema state, btw_periods columns already present |
+| Live codebase — `src/components/btw/BtwPage.tsx` | HIGH | BTW-06 and DIG-01 integration points |
+| `tauri.conf.json` bundle config | HIGH | WIN-01: targets="all" already set, NSIS ready |
+| Tauri 2.x docs — tauri-action | MEDIUM | GitHub Actions integration for builds |
+| PROJECT.md | HIGH | Digipoort API uncertainty flagged; DIG-01 risk assessment |
+

@@ -8,6 +8,16 @@ A local desktop bookkeeping application for Dutch sole proprietors (eenmanszaken
 
 Generate a correct quarterly BTW aangifte (with optional Digipoort submission) from a clean, double-entry grootboek — for free, locally, forever.
 
+## Current Milestone: v2.0 Verification, Windows & Digipoort
+
+**Goal:** Extend Taxy with bank balance reconciliation, cross-platform Windows packaging, BTW validation, and Digipoort submission.
+
+**Target features:**
+- Bank balance check — expected running balance for account 1010 (betaalrekening) to verify against actual bank balance
+- Windows support — downloadable Windows installer (NSIS/MSI) targeting Windows 10+
+- BTW aangifte validation — dedicated validation pass showing deadline, period correctness, and amount to pay or receive
+- Digipoort submission — machine-to-machine BTW filing with Belastingdienst via new REST API
+
 ## Current State — v1.0 SHIPPED (2026-05-04)
 
 - **Version:** v1.0 Foundation
@@ -30,9 +40,12 @@ Generate a correct quarterly BTW aangifte (with optional Digipoort submission) f
 - ✓ [FY-01/02] Multiple fiscal years supported; all reports scope correctly — v1.0
 - ✓ [DATA-01] App runs fully locally; daily backup snapshots (VACUUM INTO, last-10 kept) — v1.0
 
-### Active (Next Milestone)
+### Active (v2.0)
 
-- [ ] User can optionally submit the BTW aangifte directly via Digipoort (Belastingdienst REST API)
+- [ ] [RECON-01] User can see expected running balance for account 1010 (betaalrekening) to compare against actual bank statement
+- [ ] [WIN-01] App is available as a downloadable Windows installer (Windows 10+)
+- [ ] [BTW-06] User can run a BTW validation pass showing filing deadline, period correctness, and amount to pay or receive
+- [ ] [DIG-01] User can submit BTW aangifte directly via Digipoort (Belastingdienst REST API)
 
 ### Out of Scope
 
