@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Verification, Windows & Digipoort
-status: "Phase 08 shipped — PR #2"
-stopped_at: Phase 08 context gathered
-last_updated: "2026-05-11T09:52:50.159Z"
-last_activity: "2026-05-11 -- Phase 08 shipped — PR #2"
+status: "Phase 09 complete — ValidationPanel shipped"
+stopped_at: Phase 09 visually verified
+last_updated: "2026-05-11T19:29:43.000Z"
+last_activity: "2026-05-11 -- Phase 09 complete — ValidationPanel + BTW validation shipped"
 progress:
   total_phases: 5
-  completed_phases: 1
-  total_plans: 1
-  completed_plans: 1
-  percent: 100
+  completed_phases: 2
+  total_plans: 3
+  completed_plans: 3
+  percent: 40
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-10)
 
 **Core value:** Generate a correct quarterly BTW aangifte from a clean, double-entry grootboek — for free, locally, forever.
-**Current focus:** Phase 08 — bank-balance-reconciliation
+**Current focus:** Phase 09 complete — ready for Phase 10 (Digipoort Spike)
 
 ## Current Position
 
-Phase: 08 (bank-balance-reconciliation) — EXECUTING
-Plan: 1 of 1
-Status: Phase 08 shipped — PR #2
-Last activity: 2026-05-11 -- Phase 08 shipped — PR #2
+Phase: 09 (btw-aangifte-validation) — COMPLETE
+Plan: 3 of 3 ✅
+Status: Phase 09 complete — ValidationPanel shipped
+Last activity: 2026-05-11 -- Phase 09 complete — ValidationPanel + BTW validation shipped
 
 ## Milestone History
 

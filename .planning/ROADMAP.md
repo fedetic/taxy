@@ -24,7 +24,7 @@ Full archive: [.planning/milestones/v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md)
 
 - [ ] **Phase 7: Windows CI & Distribution** — GitHub Actions release workflow + bundled SQLite fix; produces downloadable Windows installer on every release
 - [ ] **Phase 8: Bank Balance Reconciliation** — Full cumulative running balance for account 1010 from inception; user enters actual bank balance and sees difference
-- [ ] **Phase 9: BTW Aangifte Validation** — Validation panel in the BTW tab: corrected filing deadline, net amount to pay/receive, completeness indicators
+- [x] **Phase 9: BTW Aangifte Validation** — Validation panel in the BTW tab: corrected filing deadline, net amount to pay/receive, completeness indicators
 - [ ] **Phase 10: Digipoort Spike** — Research gate: PKI cert eligibility, Logius docs, WUS/SOAP payload validation — GO/NO-GO before any Digipoort code
 - [ ] **Phase 11: Digipoort Submission** *(conditional on Phase 10 GO)* — WUS/SOAP Rust implementation, PKIoverheid mTLS, submission status per period
 
@@ -130,6 +130,6 @@ Plans:
 | 6. Import | v1.0 | 4/4 | ✅ Complete | 2026-05-04 |
 | 7. Windows CI & Distribution | v2.0 | 0/2 | Ready | — |
 | 8. Bank Balance Reconciliation | v2.0 | 0/? | Not started | — |
-| 9. BTW Aangifte Validation | v2.0 | 0/? | Not started | — |
+| 9. BTW Aangifte Validation | v2.0 | 3/3 | ✅ Complete | 2026-05-11 |
 | 10. Digipoort Spike | v2.0 | 0/? | Not started | — |
 | 11. Digipoort Submission | v2.0 | 0/? | Not started | — |
