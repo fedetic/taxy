@@ -14,6 +14,7 @@ import { upsertContact } from '../../lib/contacts';
 import { type Account } from '../../lib/accounts';
 import { createJournalEntry, type SplitInput } from '../../lib/transactions';
 import { AccountPicker } from '../accounts/AccountPicker';
+import { getBtwPeriod } from '../../lib/btw';
 
 interface InvoiceFormProps {
   direction: InvoiceDirection;
@@ -101,6 +102,25 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
         ? 'Selecteer een omzetrekening voor de BTW-aangifte.'
         : 'Selecteer een kostenrekening voor de BTW-aangifte.');
       return;
+    }
+
+    // Block booking in closed BTW periods (only for new invoices)
+    if (!initial) {
+      const invoiceYear    = parseInt(date.substring(0, 4), 10);
+      const invoiceMonth   = parseInt(date.substring(5, 7), 10);
+      const invoiceQuarter = invoiceMonth <= 3 ? 1
+                           : invoiceMonth <= 6 ? 2
+                           : invoiceMonth <= 9 ? 3
+                           : 4 as 1 | 2 | 3 | 4;
+      const btwPeriod = await getBtwPeriod(invoiceYear, invoiceQuarter as 1 | 2 | 3 | 4);
+      if (btwPeriod && (btwPeriod.status === 'final' || btwPeriod.status === 'submitted')) {
+        setError(
+          `Deze factuur valt in BTW-kwartaal Q${invoiceQuarter} ${invoiceYear}, ` +
+          `dat al is ${btwPeriod.status === 'submitted' ? 'ingediend' : 'afgesloten'}. ` +
+          `Aanpassen is niet meer mogelijk.`
+        );
+        return;
+      }
     }
 
     let exclCents: number;
