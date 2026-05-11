@@ -23,6 +23,7 @@ import {
 import { PeriodSelector } from './PeriodSelector'
 import { KorIndicator } from './KorIndicator'
 import { AangifteForm } from './AangifteForm'
+import { ValidationPanel } from './ValidationPanel'
 
 export function BtwPage() {
   const { year: initYear, quarter: initQuarter } = getCurrentQuarter()
@@ -163,14 +164,17 @@ export function BtwPage() {
       {loading && <p className="text-gray-400 text-sm mb-4">Berekenen…</p>}
       {error && <p className="text-red-600 text-sm mb-4">{error}</p>}
 
-      {/* 5. AangifteForm */}
+      {/* 5. AangifteForm + ValidationPanel */}
       {rubrieken && period && !loading && (
-        <AangifteForm
-          rubrieken={rubrieken}
-          status={period.status}
-          onLock={handleLock}
-          onSubmit={handleSubmit}
-        />
+        <>
+          <AangifteForm
+            rubrieken={rubrieken}
+            status={period.status}
+            onLock={handleLock}
+            onSubmit={handleSubmit}
+          />
+          <ValidationPanel rubrieken={rubrieken} status={period.status} />
+        </>
       )}
 
       {/* 6. Toast */}
