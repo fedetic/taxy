@@ -18,6 +18,7 @@ export interface Invoice {
   btw_rate_pct: 0 | 9 | 21;
   transaction_id: number | null;
   attachment_path: string | null;
+  grootboekrekening_id: number | null;
   is_deleted: 0 | 1;
   created_at: string;
 }
@@ -32,6 +33,7 @@ export interface CreateInvoiceInput {
   btw_rate_pct: 0 | 9 | 21;
   transaction_id?: number | null;
   attachment_path?: string | null;
+  grootboekrekening_id?: number | null;
 }
 
 export interface UpdateInvoiceInput {
@@ -55,7 +57,7 @@ export async function getOpenInvoices(direction: InvoiceDirection): Promise<Invo
   const db = await getDb();
   const cols = `id, direction, factuurnummer, date, counterparty,
                 excl_amount_cents, btw_amount_cents, btw_rate_pct,
-                transaction_id, attachment_path, is_deleted, created_at`;
+                transaction_id, attachment_path, grootboekrekening_id, is_deleted, created_at`;
   return db.select<Invoice[]>(
     `SELECT ${cols} FROM invoices
      WHERE direction = $1 AND is_deleted = 0 AND transaction_id IS NULL
@@ -75,7 +77,7 @@ export async function getInvoices(
   const db = await getDb();
   const cols = `id, direction, factuurnummer, date, counterparty,
                 excl_amount_cents, btw_amount_cents, btw_rate_pct,
-                transaction_id, attachment_path, is_deleted, created_at`;
+                transaction_id, attachment_path, grootboekrekening_id, is_deleted, created_at`;
   if (dateRange) {
     return db.select<Invoice[]>(
       `SELECT ${cols} FROM invoices
@@ -99,8 +101,9 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<number> 
   const result = await db.execute(
     `INSERT INTO invoices
        (direction, factuurnummer, date, counterparty,
-        excl_amount_cents, btw_amount_cents, btw_rate_pct, transaction_id, attachment_path)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        excl_amount_cents, btw_amount_cents, btw_rate_pct, transaction_id, attachment_path,
+        grootboekrekening_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
     [
       input.direction,
       input.factuurnummer,
@@ -111,6 +114,7 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<number> 
       input.btw_rate_pct,
       input.transaction_id ?? null,
       input.attachment_path ?? null,
+      input.grootboekrekening_id ?? null,
     ],
   );
   if (result.lastInsertId === undefined) throw new Error('Invoice aanmaken mislukt: geen lastInsertId teruggegeven');
