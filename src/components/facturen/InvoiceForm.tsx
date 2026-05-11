@@ -96,6 +96,12 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
       setError(direction === 'SENT' ? 'Klant is verplicht.' : 'Leverancier is verplicht.');
       return;
     }
+    if (!initial && !grootboekId) {
+      setError(direction === 'SENT'
+        ? 'Selecteer een omzetrekening voor de BTW-aangifte.'
+        : 'Selecteer een kostenrekening voor de BTW-aangifte.');
+      return;
+    }
 
     let exclCents: number;
     try {
@@ -248,6 +254,7 @@ export function InvoiceForm({ direction, initial, contacts, accounts, fiscalYear
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1">
             {direction === 'SENT' ? 'Omzetrekening' : 'Kostenrekening'}{' '}
+            <span className="text-red-500">*</span>{' '}
             <span className="text-gray-400 font-normal">(voor BTW-aangifte)</span>
           </label>
           <AccountPicker
