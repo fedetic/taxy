@@ -491,17 +491,14 @@ git push origin v0.2.0
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Intel Mac support**
+1. **Intel Mac support** — RESOLVED: arm64-only per planner discretion (circle-of-friends distribution; Intel Mac users are not the primary audience)
    - What we know: macOS-latest is arm64. Adding `--target x86_64-apple-darwin` produces a separate x86_64 .dmg.
-   - What's unclear: Does the user's audience include Intel Mac users?
-   - Recommendation: Planner can add an Intel macOS matrix row if needed. For circle-of-friends use, arm64-only is likely sufficient. Universal binary (`--target universal-apple-darwin`) is an option but requires both targets and increases build time.
+   - Universal binary (`--target universal-apple-darwin`) remains an option for a future phase if needed.
 
-2. **`releaseDraft: true` vs `false`**
-   - What we know: `releaseDraft: false` publishes the release immediately.
-   - What's unclear: User preference for reviewing artifacts before publishing.
-   - Recommendation: Use `false` for fully automated releases per D-02 ("no manual steps"). If the user wants a review step, `true` requires manual publish in GitHub UI.
+2. **`releaseDraft: true` vs `false`** — RESOLVED: `false` per D-02 (fully automated, no manual review step)
+   - `releaseDraft: false` publishes the release immediately on tag push, consistent with "no manual build steps" in SC-1.
 
 ---
 
