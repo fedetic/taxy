@@ -11,12 +11,14 @@ import { openPath } from '@tauri-apps/plugin-opener';
 import { formatCents } from '../../lib/format';
 import { InvoiceForm } from './InvoiceForm';
 import { getContacts } from '../../lib/contacts';
+import { getActiveAccounts, type Account } from '../../lib/accounts';
 
 export function FacturenPage() {
   const { activeFiscalYear } = useFiscalYear();
   const [tab, setTab]           = useState<InvoiceDirection>('SENT');
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [contacts, setContacts] = useState<string[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading]   = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -30,12 +32,14 @@ export function FacturenPage() {
   const reload = useCallback(async () => {
     if (!activeFiscalYear) return;
     const dateRange = { from: activeFiscalYear.start_date, to: activeFiscalYear.end_date };
-    const [invs, ctcts] = await Promise.all([
+    const [invs, ctcts, accs] = await Promise.all([
       getInvoices(tab, dateRange),
       getContacts().catch(() => [] as string[]),
+      getActiveAccounts().catch(() => [] as Account[]),
     ]);
     setInvoices(invs);
     setContacts(ctcts);
+    setAccounts(accs);
   }, [activeFiscalYear, tab]);
 
   useEffect(() => {
@@ -100,6 +104,8 @@ export function FacturenPage() {
           direction={tab}
           initial={null}
           contacts={contacts}
+          accounts={accounts}
+          fiscalYearId={activeFiscalYear.id}
           onSave={() => { setShowForm(false); showToast('Factuur opgeslagen.', 'success'); reload(); }}
           onCancel={() => setShowForm(false)}
         />
@@ -139,6 +145,8 @@ export function FacturenPage() {
                       direction={tab}
                       initial={inv}
                       contacts={contacts}
+                      accounts={accounts}
+                      fiscalYearId={activeFiscalYear.id}
                       onSave={() => { setEditingId(null); showToast('Factuur bijgewerkt.', 'success'); reload(); }}
                       onCancel={() => setEditingId(null)}
                     />

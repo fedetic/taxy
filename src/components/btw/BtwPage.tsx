@@ -14,6 +14,7 @@ import {
   calcRubriekenLive,
   getKorOmzetAnnual,
   lockBtwPeriod,
+  unlockBtwPeriod,
   submitBtwPeriod,
   statusLabel,
   statusBadgeClass,
@@ -23,6 +24,7 @@ import {
 import { PeriodSelector } from './PeriodSelector'
 import { KorIndicator } from './KorIndicator'
 import { AangifteForm } from './AangifteForm'
+import { ValidationPanel } from './ValidationPanel'
 
 export function BtwPage() {
   const { year: initYear, quarter: initQuarter } = getCurrentQuarter()
@@ -84,7 +86,7 @@ export function BtwPage() {
   // D-10: window.confirm() vóór vergrendelen
   async function handleLock() {
     const confirmed = window.confirm(
-      'Periode vergrendelen? Dit kan niet ongedaan worden gemaakt. De BTW-bedragen worden bevroren op basis van de huidige boekingen.',
+      'Periode vergrendelen? De BTW-bedragen worden bevroren op basis van de huidige boekingen. Je kunt de periode daarna nog ontgrendelen zolang deze niet is ingediend.',
     )
     if (!confirmed) return
     try {
@@ -93,6 +95,21 @@ export function BtwPage() {
       showToast('Periode vergrendeld.', 'success')
     } catch {
       showToast('Vergrendelen mislukt. Probeer het opnieuw.', 'error')
+    }
+  }
+
+  // Zet een vergrendelde periode terug naar concept (alleen voor 'final', niet 'submitted')
+  async function handleUnlock() {
+    const confirmed = window.confirm(
+      'Periode ontgrendelen? De bevroren BTW-bedragen worden gewist en opnieuw live berekend. Gebruik dit alleen als je nog wijzigingen wilt boeken vóór indiening.',
+    )
+    if (!confirmed) return
+    try {
+      await unlockBtwPeriod(year, quarter)
+      await loadData(year, quarter)
+      showToast('Periode ontgrendeld — concept hersteld.', 'success')
+    } catch {
+      showToast('Ontgrendelen mislukt. Probeer het opnieuw.', 'error')
     }
   }
 
@@ -163,14 +180,18 @@ export function BtwPage() {
       {loading && <p className="text-gray-400 text-sm mb-4">Berekenen…</p>}
       {error && <p className="text-red-600 text-sm mb-4">{error}</p>}
 
-      {/* 5. AangifteForm */}
+      {/* 5. AangifteForm + ValidationPanel */}
       {rubrieken && period && !loading && (
-        <AangifteForm
-          rubrieken={rubrieken}
-          status={period.status}
-          onLock={handleLock}
-          onSubmit={handleSubmit}
-        />
+        <>
+          <AangifteForm
+            rubrieken={rubrieken}
+            status={period.status}
+            onLock={handleLock}
+            onUnlock={handleUnlock}
+            onSubmit={handleSubmit}
+          />
+          <ValidationPanel rubrieken={rubrieken} status={period.status} />
+        </>
       )}
 
       {/* 6. Toast */}

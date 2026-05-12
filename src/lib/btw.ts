@@ -27,6 +27,14 @@ export interface BtwRubrieken {
   r5c_subtotaal: number
 }
 
+export type ValidationState = 'pass' | 'warn' | 'info'
+
+export interface ValidationCheck {
+  state: ValidationState
+  label: string
+  detail?: string
+}
+
 export interface BtwPeriodRow {
   id: number
   year: number
@@ -112,7 +120,10 @@ export function getBtwDeadline(year: number, quarter: 1 | 2 | 3 | 4): Date {
   // Q4 deadline valt in het volgende kalenderjaar
   const deadlineYear = quarter === 4 ? year + 1 : year
   // new Date(year, nextMonth, 0) = laatste dag van (nextMonth - 1) in 0-index = deadlinemaand
-  return new Date(deadlineYear, nextMonth, 0)
+  const d = new Date(deadlineYear, nextMonth, 0)
+  // D-01 Phase 9: weekend shift — zaterdag (6) of zondag (0) → verschuift naar maandag
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1)
+  return d
 }
 
 /**
@@ -141,6 +152,58 @@ export function getKorStatus(annualOmzetCents: number): 'warning' | 'exceeded' |
   if (annualOmzetCents <= 1_800_000) return null
   if (annualOmzetCents <= 2_000_000) return 'warning'
   return 'exceeded'
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Validation helpers — pure functies, geen DB (Phase 9)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Evalueert de BTW-aangifte-validatieregels (D-03, Phase 9).
+ * Pure functie — testbaar zonder DOM.
+ */
+export function computeValidationResult(
+  rubrieken: BtwRubrieken | null,
+  status: BtwPeriodRow['status'],
+): ValidationCheck[] {
+  const checks: ValidationCheck[] = []
+
+  // INFO: periode al ingediend — geen verdere checks nodig
+  if (status === 'submitted') {
+    checks.push({ state: 'info', label: 'Al ingediend' })
+    return checks
+  }
+
+  if (rubrieken === null) {
+    checks.push({ state: 'warn', label: 'Geen gegevens beschikbaar' })
+    return checks
+  }
+
+  // Compleetheidscheck: minstens één BTW-boeking aanwezig
+  const hasBookings = rubrieken.r5a_subtotaal !== 0 || rubrieken.r5b_voorbelasting !== 0
+  if (hasBookings) {
+    checks.push({ state: 'pass', label: 'Aangifte compleet' })
+  } else {
+    checks.push({
+      state: 'warn',
+      label: 'Geen boekingen gevonden',
+      detail: 'Correct voor kwartalen zonder BTW-transacties.',
+    })
+  }
+
+  // Totaalcheck: r5a − r5b === r5c (max ±1 cent afrondingstolerantie)
+  const diff = Math.abs(rubrieken.r5a_subtotaal - rubrieken.r5b_voorbelasting - rubrieken.r5c_subtotaal)
+  if (diff <= 1) {
+    checks.push({ state: 'pass', label: 'Totalen kloppen' })
+  } else {
+    checks.push({
+      state: 'warn',
+      label: 'Totalen kloppen niet',
+      detail: `Afwijking: ${diff} cent. Controleer de boekingen.`,
+    })
+  }
+
+  return checks
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -289,6 +352,24 @@ export async function lockBtwPeriod(year: number, quarter: 1 | 2 | 3 | 4): Promi
       year,
       quarter,
     ],
+  )
+}
+
+/**
+ * Zet een vergrendeld kwartaal terug naar concept (draft).
+ * Wist de bevroren rubrieken zodat ze opnieuw live worden berekend.
+ * Werkt alleen als status = 'final' (niet voor 'submitted' — al ingediend bij BD).
+ */
+export async function unlockBtwPeriod(year: number, quarter: 1 | 2 | 3 | 4): Promise<void> {
+  const db = await getDb()
+  await db.execute(
+    `UPDATE btw_periods
+     SET status='draft',
+         r1a_omzet=NULL, r1a_btw=NULL, r1b_omzet=NULL, r1b_btw=NULL, r1e_omzet=NULL,
+         r5b_voorbelasting=NULL, r5a_subtotaal=NULL, r5c_subtotaal=NULL,
+         locked_at=NULL
+     WHERE year=$1 AND quarter=$2 AND status='final'`,
+    [year, quarter],
   )
 }
 

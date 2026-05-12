@@ -261,18 +261,44 @@ export function JournalEntryForm({
       const totalCentsVal = exclCentsVal + btwCentsVal;
       const btwCode       = resolveBtwCode(btwPct, tegenAccount?.type);
 
+      // BTW counter-accounts: 1520/1525 for revenue BTW schuld, 1510/1515 for purchase BTW vordering
+      const btwSchuldAcct = btwCode === 'HOOG_VERK_21' ? accounts.find(a => a.code === '1520')
+                          : btwCode === 'LAAG_VERK_9'  ? accounts.find(a => a.code === '1525')
+                          : null;
+      const btwVorderingAcct = btwCode === 'HOOG_INK_21' ? accounts.find(a => a.code === '1510')
+                             : btwCode === 'LAAG_INK_9'  ? accounts.find(a => a.code === '1515')
+                             : null;
+
       if (bookingType === 'geld_ontvangen') {
-        // Bank DR (total) / Tegenrekening CR (total incl BTW, with btw_code if applicable)
-        splits = [
-          { account_id: bankrekeningId!, amount_cents: totalCentsVal },
-          { account_id: tegenrekeningId!, amount_cents: -totalCentsVal, btw_code: btwCode },
-        ];
+        if (btwCentsVal > 0 && btwSchuldAcct) {
+          // Bank DR (total) / Revenue CR (excl, btw_code) / BTW schuld CR (btwCents, btw_code)
+          splits = [
+            { account_id: bankrekeningId!, amount_cents: totalCentsVal },
+            { account_id: tegenrekeningId!, amount_cents: -exclCentsVal, btw_code: btwCode },
+            { account_id: btwSchuldAcct.id, amount_cents: -btwCentsVal, btw_code: btwCode },
+          ];
+        } else {
+          // No BTW: Bank DR / Tegenrekening CR
+          splits = [
+            { account_id: bankrekeningId!, amount_cents: totalCentsVal },
+            { account_id: tegenrekeningId!, amount_cents: -totalCentsVal, btw_code: btwCode },
+          ];
+        }
       } else if (bookingType === 'geld_uitgegeven') {
-        // Tegenrekening DR (total, with btw_code) / Bank CR (total)
-        splits = [
-          { account_id: tegenrekeningId!, amount_cents: totalCentsVal, btw_code: btwCode },
-          { account_id: bankrekeningId!, amount_cents: -totalCentsVal },
-        ];
+        if (btwCentsVal > 0 && btwVorderingAcct) {
+          // Cost DR (excl, btw_code) / BTW vordering DR (btwCents, btw_code) / Bank CR (total)
+          splits = [
+            { account_id: tegenrekeningId!, amount_cents: exclCentsVal, btw_code: btwCode },
+            { account_id: btwVorderingAcct.id, amount_cents: btwCentsVal, btw_code: btwCode },
+            { account_id: bankrekeningId!, amount_cents: -totalCentsVal },
+          ];
+        } else {
+          // No BTW: Tegenrekening DR / Bank CR
+          splits = [
+            { account_id: tegenrekeningId!, amount_cents: totalCentsVal, btw_code: btwCode },
+            { account_id: bankrekeningId!, amount_cents: -totalCentsVal },
+          ];
+        };
       } else if (bookingType === 'factuurbetaling_ontvangen') {
         // Bank DR / 1100 Debiteuren CR
         splits = [
