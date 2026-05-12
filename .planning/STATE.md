@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Verification, Windows & Digipoort
-status: "Phase 09 complete — ValidationPanel shipped"
+status: "Phase 09 shipped — PR #3"
 stopped_at: Phase 09 visually verified
 last_updated: "2026-05-11T19:29:43.000Z"
-last_activity: "2026-05-11 -- Phase 09 complete — ValidationPanel + BTW validation shipped"
+last_activity: "2026-05-12 -- Phase 09 shipped — PR #3"
 progress:
   total_phases: 5
   completed_phases: 2
